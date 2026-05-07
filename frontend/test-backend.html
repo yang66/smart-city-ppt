@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>后端API测试</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 min-h-screen p-8">
+    <div class="max-w-4xl mx-auto">
+        <h1 class="text-3xl font-bold mb-6">后端API测试工具</h1>
+
+        <!-- 状态卡片 -->
+        <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+            <h2 class="text-xl font-semibold mb-4">后端服务状态</h2>
+            <div class="flex items-center justify-between">
+                <span>后端服务器</span>
+                <span id="backendStatus" class="px-3 py-1 rounded bg-yellow-100 text-yellow-800">检查中...</span>
+            </div>
+            <div class="flex items-center justify-between mt-2">
+                <span>地址</span>
+                <span class="font-mono text-sm">http://localhost:4000</span>
+            </div>
+        </div>
+
+        <!-- 测试表单 -->
+        <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+            <h2 class="text-xl font-semibold mb-4">测试需求分析API</h2>
+
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium mb-2">项目名称</label>
+                    <input type="text" id="projectName" value="莞商汇常平园区项目" class="w-full border rounded p-2">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium mb-2">场景类型</label>
+                    <select id="scenarioType" class="w-full border rounded p-2">
+                        <option value="智慧园区">智慧园区</option>
+                        <option value="智慧城市">智慧城市</option>
+                        <option value="智慧社区">智慧社区</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium mb-2">预算</label>
+                    <input type="text" id="budget" value="1000万" class="w-full border rounded p-2">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium mb-2">时间线</label>
+                    <input type="text" id="timeline" value="12个月" class="w-full border rounded p-2">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium mb-2">干系人</label>
+                    <input type="text" id="stakeholders" value="投资方、运营方" class="w-full border rounded p-2">
+                </div>
+
+                <button onclick="testRequirementAnalysis()" class="w-full bg-blue-500 text-white px-4 py-3 rounded hover:bg-blue-600 font-semibold">
+                    测试需求分析API
+                </button>
+            </div>
+        </div>
+
+        <!-- 响应结果 -->
+        <div class="bg-white rounded-lg shadow-md p-6">
+            <h2 class="text-xl font-semibold mb-4">API响应</h2>
+            <div id="response" class="bg-gray-900 text-green-400 p-4 rounded font-mono text-sm max-h-96 overflow-y-auto">
+                等待测试...
+            </div>
+        </div>
+
+        <!-- 报告显示 -->
+        <div id="reportSection" class="bg-white rounded-lg shadow-md p-6 mt-6 hidden">
+            <h2 class="text-xl font-semibold mb-4">分析报告</h2>
+            <div class="space-y-4">
+                <div>
+                    <h3 class="font-semibold text-lg mb-2">第一份报告：项目核心信息总结报告</h3>
+                    <div id="report1" class="bg-gray-50 p-4 rounded whitespace-pre-wrap text-sm"></div>
+                </div>
+                <div>
+                    <h3 class="font-semibold text-lg mb-2">第二份报告：项目理解描述报告</h3>
+                    <div id="report2" class="bg-gray-50 p-4 rounded whitespace-pre-wrap text-sm"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:4000';
+
+        // 检查后端状态
+        async function checkBackend() {
+            const statusEl = document.getElementById('backendStatus');
+            try {
+                const response = await fetch(`${API_BASE}/health`);
+                if (response.ok) {
+                    const data = await response.json();
+                    statusEl.textContent = '✅ 运行中';
+                    statusEl.className = 'px-3 py-1 rounded bg-green-100 text-green-800';
+                    log('✅ 后端服务正常');
+                    log(`   服务: ${data.service}`);
+                    log(`   时间: ${data.timestamp}`);
+                } else {
+                    throw new Error('响应错误');
+                }
+            } catch (error) {
+                statusEl.textContent = '❌ 未运行';
+                statusEl.className = 'px-3 py-1 rounded bg-red-100 text-red-800';
+                log('❌ 无法连接到后端服务');
+                log(`   错误: ${error.message}`);
+                log('');
+                log('💡 请确保后端服务正在运行：');
+                log('   cd backend');
+                log('   npm start');
+            }
+        }
+
+        // 测试需求分析API
+        async function testRequirementAnalysis() {
+            const projectData = {
+                name: document.getElementById('projectName').value,
+                scenarioType: document.getElementById('scenarioType').value,
+                budget: document.getElementById('budget').value,
+                timeline: document.getElementById('timeline').value,
+                stakeholders: document.getElementById('stakeholders').value,
+                files: [] // 简化测试，不包含文件
+            };
+
+            log('📊 发送需求分析请求...');
+            log(JSON.stringify(projectData, null, 2));
+            log('');
+
+            try {
+                const response = await fetch(`${API_BASE}/api/requirement-analysis`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(projectData)
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    log('✅ 请求成功');
+                    log('');
+                    log('📊 响应数据:');
+                    log(JSON.stringify(data, null, 2));
+
+                    // 显示报告
+                    if (data.success && data.result) {
+                        displayReports(data.result);
+                    }
+                } else {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+            } catch (error) {
+                log('❌ 请求失败');
+                log(`   错误: ${error.message}`);
+            }
+        }
+
+        // 显示报告
+        function displayReports(result) {
+            const reportSection = document.getElementById('reportSection');
+            const report1El = document.getElementById('report1');
+            const report2El = document.getElementById('report2');
+
+            if (result.report1) {
+                report1El.textContent = result.report1;
+            } else if (result.rawResult) {
+                report1El.textContent = result.rawResult;
+            } else {
+                report1El.textContent = '未生成报告';
+            }
+
+            if (result.report2) {
+                report2El.textContent = result.report2;
+            } else {
+                report2El.textContent = '未生成第二份报告';
+            }
+
+            reportSection.classList.remove('hidden');
+        }
+
+        // 日志函数
+        function log(message) {
+            const logEl = document.getElementById('response');
+            const time = new Date().toLocaleTimeString('zh-CN');
+            logEl.innerHTML += `<div>[${time}] ${message}</div>`;
+            logEl.scrollTop = logEl.scrollHeight;
+        }
+
+        // 页面加载时检查后端
+        window.addEventListener('DOMContentLoaded', () => {
+            checkBackend();
+            log('📝 准备就绪，请填写测试数据');
+        });
+    </script>
+</body>
+</html>

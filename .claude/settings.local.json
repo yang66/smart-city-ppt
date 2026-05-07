@@ -1,0 +1,31 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(netstat:*)",
+      "Bash(findstr:*)",
+      "Bash(taskkill:*)",
+      "Bash(python:*)",
+      "Bash(timeout:*)",
+      "Bash(curl:*)",
+      "Bash(ping:*)",
+      "Bash(dir:*)",
+      "Bash(npm start)",
+      "Bash(wc:*)",
+      "Bash(powershell:*)",
+      "Bash(node -e \"console.log\\(''Testing file read...''\\); const fs = require\\(''fs''\\); try { const content = fs.readFileSync\\(''frontend/debug-monitor.html'', ''utf8''\\); console.log\\(''File size:'', content.length\\); console.log\\(''First 200 chars:'', content.substring\\(0, 200\\)\\); } catch\\(e\\) { console.error\\(''Error:'', e\\); }\")",
+      "Bash(tasklist:*)",
+      "Bash(cmd.exe:*)",
+      "WebSearch",
+      "Bash(ls:*)",
+      "Bash(node:*)",
+      "Bash(start ppt-test-tool.html)",
+      "Bash(start frontendppt-test-tool.html)",
+      "Bash(start \"frontend\\\\ppt-test-tool.html\")",
+      "Bash(start.bat)",
+      "Bash(pip install:*)",
+      "Bash(start-all.bat:*)",
+      "Bash(start \"\" \"D:\\\\SmartCityPPT\\\\frontend\\\\ppt-test-tool.html\")",
+      "Bash(cmd:*)"
+    ]
+  }
+}

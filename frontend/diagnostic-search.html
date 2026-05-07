@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>搜索API诊断工具</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 min-h-screen p-8">
+    <div class="max-w-4xl mx-auto">
+        <h1 class="text-3xl font-bold mb-6">搜索API诊断工具</h1>
+
+        <!-- 当前配置 -->
+        <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+            <h2 class="text-xl font-semibold mb-4">当前配置</h2>
+            <div id="currentConfig" class="space-y-2 font-mono text-sm bg-gray-50 p-4 rounded">
+                加载中...
+            </div>
+        </div>
+
+        <!-- 诊断测试 -->
+        <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+            <h2 class="text-xl font-semibold mb-4">诊断测试</h2>
+            <div class="space-y-4">
+                <button onclick="testConnection()" class="bg-blue-500 text-white px-6 py-2 rounded hover:bg-blue-600 w-full">
+                    测试API连接
+                </button>
+                <button onclick="testProxyServer()" class="bg-green-500 text-white px-6 py-2 rounded hover:bg-green-600 w-full">
+                    测试代理服务器
+                </button>
+                <button onclick="testSingleSearch()" class="bg-purple-500 text-white px-6 py-2 rounded hover:bg-purple-600 w-full">
+                    测试单次搜索
+                </button>
+                <button onclick="testConcurrentSearch()" class="bg-orange-500 text-white px-6 py-2 rounded hover:bg-orange-600 w-full">
+                    测试并发搜索（3个QPS）
+                </button>
+            </div>
+        </div>
+
+        <!-- 测试日志 -->
+        <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+            <h2 class="text-xl font-semibold mb-4">测试日志</h2>
+            <div id="log" class="bg-gray-900 text-green-400 p-4 rounded h-96 overflow-y-auto font-mono text-sm">
+                <div class="text-gray-400">等待测试...</div>
+            </div>
+        </div>
+
+        <!-- 常见问题 -->
+        <div class="bg-white rounded-lg shadow-md p-6">
+            <h2 class="text-xl font-semibold mb-4">常见问题解决方案</h2>
+            <div class="space-y-4">
+                <div class="border-l-4 border-red-500 pl-4">
+                    <h3 class="font-semibold">错误：返回HTML而非JSON</h3>
+                    <ul class="list-disc list-inside text-sm mt-2 space-y-1">
+                        <li>检查代理服务器是否运行：访问 http://localhost:3000/health</li>
+                        <li>检查API端点配置是否正确</li>
+                        <li>检查API Key是否有效</li>
+                    </ul>
+                </div>
+                <div class="border-l-4 border-yellow-500 pl-4">
+                    <h3 class="font-semibold">错误：CORS跨域</h3>
+                    <ul class="list-disc list-inside text-sm mt-2 space-y-1">
+                        <li>确保代理服务器正在运行</li>
+                        <li>检查代理服务器CORS配置</li>
+                    </ul>
+                </div>
+                <div class="border-l-4 border-blue-500 pl-4">
+                    <h3 class="font-semibold">启动代理服务器</h3>
+                    <pre class="bg-gray-100 p-2 rounded text-xs mt-2">
+# Node.js方式
+cd proxy-server
+npm install
+npm start
+
+# Python方式
+cd proxy-server
+pip install -r requirements.txt
+python baidu_proxy_server.py
+                    </pre>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/services/SearchService.js"></script>
+    <script>
+        let searchService;
+
+        // 初始化
+        function init() {
+            searchService = new SearchService();
+            showCurrentConfig();
+            log('✅ 诊断工具已初始化');
+        }
+
+        // 显示当前配置
+        function showCurrentConfig() {
+            const config = {
+                provider: localStorage.getItem('searchProvider') || 'none',
+                apiKey: localStorage.getItem('searchApiKey') || '',
+                endpoint: localStorage.getItem('searchEndpoint') || ''
+            };
+
+            const configDiv = document.getElementById('currentConfig');
+            configDiv.innerHTML = `
+                <div><strong>搜索提供商:</strong> ${config.provider}</div>
+                <div><strong>API Key:</strong> ${config.apiKey ? '已配置 (' + config.apiKey.substring(0, 10) + '...)' : '未配置'}</div>
+                <div><strong>API端点:</strong> ${config.endpoint || '未配置'}</div>
+                <div class="mt-2"><strong>配置状态:</strong> ${searchService.isConfigured() ? '✅ 已配置' : '❌ 未配置'}</div>
+            `;
+        }
+
+        // 测试连接
+        async function testConnection() {
+            clearLog();
+            log('🔍 测试API连接...');
+
+            const config = {
+                provider: localStorage.getItem('searchProvider'),
+                endpoint: localStorage.getItem('searchEndpoint')
+            };
+
+            log(`📋 提供商: ${config.provider}`);
+            log(`📋 端点: ${config.endpoint}`);
+
+            if (!config.endpoint) {
+                log('❌ 未配置API端点');
+                return;
+            }
+
+            try {
+                log('🌐 发送测试请求...');
+                const response = await fetch(config.endpoint + (config.endpoint.includes('?') ? '&' : '?') + 'q=test', {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+
+                log(`📊 响应状态: ${response.status} ${response.statusText}`);
+
+                const contentType = response.headers.get('content-type');
+                log(`📋 Content-Type: ${contentType}`);
+
+                const text = await response.text();
+                log(`📋 响应长度: ${text.length} 字符`);
+
+                if (text.trim().startsWith('<!DOCTYPE') || text.trim().startsWith('<html')) {
+                    log('❌ 返回了HTML页面（可能是错误页面）');
+                    log(`📋 前200字符: ${text.substring(0, 200)}...`);
+                } else {
+                    log('✅ 返回了JSON或其他数据');
+                    try {
+                        const json = JSON.parse(text);
+                        log('✅ JSON解析成功');
+                        log(`📋 数据结构: ${JSON.stringify(Object.keys(json), null, 2)}`);
+                    } catch (e) {
+                        log('⚠️ 不是有效的JSON');
+                        log(`📋 前200字符: ${text.substring(0, 200)}...`);
+                    }
+                }
+
+            } catch (error) {
+                log(`❌ 连接失败: ${error.message}`);
+            }
+        }
+
+        // 测试代理服务器
+        async function testProxyServer() {
+            clearLog();
+            log('🔍 测试代理服务器...');
+
+            const endpoints = [
+                'http://localhost:3000/health',
+                'http://127.0.0.1:3000/health',
+                'http://localhost:8080/health'
+            ];
+
+            for (const endpoint of endpoints) {
+                try {
+                    log(`🌐 测试: ${endpoint}`);
+                    const response = await fetch(endpoint, { method: 'GET' });
+
+                    if (response.ok) {
+                        const data = await response.json();
+                        log(`✅ 代理服务器运行正常!`);
+                        log(`📋 端点: ${endpoint}`);
+                        log(`📋 响应: ${JSON.stringify(data)}`);
+                        return;
+                    }
+                } catch (error) {
+                    log(`❌ ${endpoint} - ${error.message}`);
+                }
+            }
+
+            log('❌ 未找到运行中的代理服务器');
+            log('💡 请先启动代理服务器（参考下方的"启动代理服务器"说明）');
+        }
+
+        // 测试单次搜索
+        async function testSingleSearch() {
+            clearLog();
+            log('🔍 测试单次搜索...');
+
+            if (!searchService.isConfigured()) {
+                log('❌ 搜索服务未配置');
+                return;
+            }
+
+            try {
+                log('🔍 搜索查询: "智慧园区 2025"');
+                const startTime = Date.now();
+                const results = await searchService.search('智慧园区 2025', 3);
+                const endTime = Date.now();
+
+                log(`✅ 搜索成功!`);
+                log(`⏱️ 耗时: ${endTime - startTime}ms`);
+                log(`📊 结果数: ${results.length}`);
+
+                if (results.length > 0) {
+                    results.forEach((result, index) => {
+                        log(`\n${index + 1}. ${result.title}`);
+                        log(`   ${result.snippet?.substring(0, 100)}...`);
+                    });
+                } else {
+                    log('⚠️ 未找到结果');
+                }
+
+            } catch (error) {
+                log(`❌ 搜索失败: ${error.message}`);
+                log(`💡 建议检查：`);
+                log(`   1. API端点是否正确`);
+                log(`   2. 代理服务器是否运行`);
+                log(`   3. API Key是否有效`);
+            }
+        }
+
+        // 测试并发搜索
+        async function testConcurrentSearch() {
+            clearLog();
+            log('🔍 测试并发搜索（3个QPS）...');
+
+            if (!searchService.isConfigured()) {
+                log('❌ 搜索服务未配置');
+                return;
+            }
+
+            try {
+                const scenarioType = '智慧园区';
+                const topic = '行业趋势';
+
+                log(`🎯 场景: ${scenarioType}`);
+                log(`🎯 主题: ${topic}`);
+                log(`⚙️ 最大并发数: 3`);
+
+                const startTime = Date.now();
+                const results = await searchService.smartSearch(scenarioType, topic, '2025');
+                const endTime = Date.now();
+
+                log(`\n✅ 并发搜索成功!`);
+                log(`⏱️ 总耗时: ${endTime - startTime}ms`);
+                log(`📊 结果数: ${results.length}`);
+
+                if (results.length > 0) {
+                    results.slice(0, 5).forEach((result, index) => {
+                        log(`\n${index + 1}. ${result.title}`);
+                        log(`   ${result.snippet?.substring(0, 80)}...`);
+                    });
+                    if (results.length > 5) {
+                        log(`\n... 还有 ${results.length - 5} 条结果`);
+                    }
+                }
+
+            } catch (error) {
+                log(`❌ 并发搜索失败: ${error.message}`);
+            }
+        }
+
+        // 日志函数
+        function log(message) {
+            const logDiv = document.getElementById('log');
+            const time = new Date().toLocaleTimeString('zh-CN');
+            logDiv.innerHTML += `<div>[${time}] ${message}</div>`;
+            logDiv.scrollTop = logDiv.scrollHeight;
+        }
+
+        function clearLog() {
+            document.getElementById('log').innerHTML = '';
+        }
+
+        // 页面加载时初始化
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>

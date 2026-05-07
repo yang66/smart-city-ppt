@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>测试 PptxGenJS 加载</title>
+</head>
+<body>
+    <h1>PptxGenJS 库加载测试</h1>
+    <div id="result"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
+    <script>
+        const result = document.getElementById('result');
+
+        // 检查所有可能的全局变量
+        const possibleNames = [
+            'PptxGenJS',
+            'pptxgen',
+            'PPTXGenJS',
+            'PptxGen',
+            'window.PptxGenJS'
+        ];
+
+        let html = '<h2>全局变量检查：</h2><ul>';
+
+        possibleNames.forEach(name => {
+            const value = eval(name);
+            if (value !== undefined) {
+                html += `<li style="color: green;">✅ ${name}: 已加载 (类型: ${typeof value})</li>`;
+            } else {
+                html += `<li style="color: red;">❌ ${name}: 未定义</li>`;
+            }
+        });
+
+        html += '</ul>';
+
+        // 列出所有window对象上的属性（以P开头）
+        html += '<h2>Window对象上P开头的属性：</h2><ul>';
+        for (let key in window) {
+            if (key.startsWith('P') && key.includes('ptx')) {
+                html += `<li style="color: blue;">🔍 ${key}: ${typeof window[key]}</li>`;
+            }
+        }
+        html += '</ul>';
+
+        // 尝试使用库
+        html += '<h2>功能测试：</h2>';
+        try {
+            if (typeof PptxGenJS !== 'undefined') {
+                const pptx = new PptxGenJS();
+                html += '<p style="color: green;">✅ 成功创建 PptxGenJS 实例</p>';
+            } else {
+                html += '<p style="color: red;">❌ 无法创建实例：PptxGenJS 未定义</p>';
+            }
+        } catch (e) {
+            html += `<p style="color: red;">❌ 错误: ${e.message}</p>`;
+        }
+
+        result.innerHTML = html;
+    </script>
+</body>
+</html>

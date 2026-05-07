@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>LocalStorage 快速检查</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; background: #f5f5f5; }
+        .result { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        table { width: 100%; border-collapse: collapse; margin: 15px 0; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #ddd; }
+        th { background: #4CAF50; color: white; }
+        .has-data { background: #d4edda; }
+        .no-data { background: #f8d7da; }
+        pre { background: #1e1e1e; color: #d4d4d4; padding: 15px; border-radius: 5px; overflow-x: auto; max-height: 300px; }
+        button { background: #4CAF50; color: white; border: none; padding: 12px 24px; border-radius: 5px; cursor: pointer; margin: 5px; }
+    </style>
+</head>
+<body>
+    <div class="result">
+        <h1>🔍 LocalStorage 数据检查</h1>
+        <button onclick="checkAllData()">🔄 重新检查</button>
+        <div id="result"></div>
+    </div>
+    <script>
+        function checkAllData() {
+            const result = document.getElementById('result');
+            let html = '<h2>📊 LocalStorage 中的所有数据</h2>';
+            html += '<table><tr><th>键名</th><th>状态</th><th>长度</th></tr>';
+            const allKeys = Object.keys(localStorage);
+            if (allKeys.length === 0) {
+                html += '<tr><td colspan="3" style="text-align: center; color: #dc3545;">❌ LocalStorage 为空</td></tr>';
+            } else {
+                allKeys.forEach(key => {
+                    const value = localStorage.getItem(key);
+                    const length = value ? value.length : 0;
+                    const status = length > 0 ? '✅ 有数据' : '❌ 无数据';
+                    const rowClass = length > 0 ? 'has-data' : 'no-data';
+                    html += `<tr class="${rowClass}"><td><strong>${key}</strong></td><td>${status}</td><td>${length.toLocaleString()} 字符</td></tr>`;
+                });
+            }
+            html += '</table>';
+            
+            // 检查项目数据
+            const projectData = localStorage.getItem('smartcity_projectData');
+            if (projectData) {
+                try {
+                    const data = JSON.parse(projectData);
+                    html += '<h3 style="margin-top: 30px;">✅ smartcity_projectData 详细</h3>';
+                    html += '<table><tr><th>字段</th><th>长度</th></tr>';
+                    html += `<tr><td>name (项目名称)</td><td>${(data.name || '').length}</td></tr>`;
+                    html += `<tr><td>scenarioType</td><td>${(data.scenarioType || '').length}</td></tr>`;
+                    html += `<tr><td>mergedAnalysisContent</td><td>${(data.mergedAnalysisContent || '').length.toLocaleString()}</td></tr>`;
+                    html += `<tr><td>requirementAnalysis</td><td>${(data.requirementAnalysis || '').length.toLocaleString()}</td></tr>`;
+                    html += `<tr><td>webSearchResults</td><td>${(data.webSearchResults || '').length.toLocaleString()}</td></tr>`;
+                    html += '</table>';
+                    const totalLen = (data.mergedAnalysisContent || '').length + (data.requirementAnalysis || '').length + (data.webSearchResults || '').length;
+                    html += `<p><strong>总字符数: ${totalLen.toLocaleString()}</strong></p>`;
+                } catch (e) {
+                    html += '<p style="color: #dc3545;">❌ 解析失败: ' + e.message + '</p>';
+                }
+            } else {
+                html += '<p style="color: #dc3545;">❌ smartcity_projectData 不存在</p>';
+            }
+            
+            result.innerHTML = html;
+        }
+        window.onload = checkAllData;
+    </script>
+</body>
+</html>

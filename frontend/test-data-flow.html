@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>数据流测试</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; background: #f5f5f5; }
+        .box { background: white; padding: 20px; margin: 10px 0; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        button { background: #4CAF50; color: white; border: none; padding: 12px 24px; border-radius: 5px; cursor: pointer; margin: 5px; font-size: 14px; }
+        button:hover { background: #45a049; }
+        .status { padding: 10px; border-radius: 5px; margin: 10px 0; }
+        .success { background: #d4edda; color: #155724; }
+        .error { background: #f8d7da; color: #721c24; }
+        .info { background: #d1ecf1; color: #0c5460; }
+        pre { background: #1e1e1e; color: #d4d4d4; padding: 15px; border-radius: 5px; overflow-x: auto; }
+        .key { display: inline-block; background: #007bff; color: white; padding: 3px 8px; border-radius: 3px; font-family: monospace; font-size: 12px; }
+    </style>
+</head>
+<body>
+    <h1>🧪 数据流测试工具</h1>
+    
+    <div class="box">
+        <h2>1️⃣ 检查当前LocalStorage</h2>
+        <button onclick="checkLocalStorage()">🔍 检查LocalStorage</button>
+        <div id="localStorageResult"></div>
+    </div>
+
+    <div class="box">
+        <h2>2️⃣ 模拟保存数据（测试用）</h2>
+        <button onclick="saveTestData()">💾 保存测试数据</button>
+        <button onclick="clearTestData()">🗑 清除测试数据</button>
+        <div id="testDataResult"></div>
+    </div>
+
+    <div class="box">
+        <h2>3️⃣ 实时监控</h2>
+        <button onclick="startRealTimeCheck()">▶ 开始实时监控</button>
+        <button onclick="stopRealTimeCheck()">⏸ 停止监控</button>
+        <div id="realTimeResult"></div>
+    </div>
+
+    <script>
+        let checkInterval = null;
+
+        function checkLocalStorage() {
+            const result = document.getElementById('localStorageResult');
+            let html = '<h3>LocalStorage内容：</h3>';
+            
+            const keys = [
+                'smartcity_projectData',
+                'smartcity_backend_request_data',
+                'smartcity_backend_response_data',
+                'smartcity_solution_design'
+            ];
+
+            let foundAny = false;
+            keys.forEach(key => {
+                const value = localStorage.getItem(key);
+                if (value) {
+                    foundAny = true;
+                    try {
+                        const parsed = JSON.parse(value);
+                        let info = '';
+                        if (key === 'smartcity_projectData') {
+                            info = `项目: ${parsed.name}, 文档: ${(parsed.mergedAnalysisContent||'').length}, 需求: ${(parsed.requirementAnalysis||'').length}`;
+                        } else if (key === 'smartcity_backend_request_data') {
+                            info = `时间: ${parsed.timestamp}, 内容大小: ${parsed.contentSizes?.mergedAnalysisContent + parsed.contentSizes?.requirementAnalysis}`;
+                        } else if (key === 'smartcity_backend_response_data') {
+                            info = `时间: ${parsed.timestamp}, 方案长度: ${parsed.solutionDesignLength}`;
+                        } else if (key === 'smartcity_solution_design') {
+                            info = `长度: ${value.length}`;
+                        }
+                        html += `<div class="status success">✅ <span class="key">${key}</span> 存在 (${value.length.toLocaleString()} 字符)<br><small>${info}</small></div>`;
+                    } catch (e) {
+                        html += `<div class="status success">✅ <span class="key">${key}</span> 存在 (${value.length.toLocaleString()} 字符) [非JSON]</div>`;
+                    }
+                } else {
+                    html += `<div class="status error">❌ <span class="key">${key}</span> 不存在</div>`;
+                }
+            });
+
+            if (!foundAny) {
+                html += '<div class="status error">❌ LocalStorage为空，没有任何数据</div>';
+            }
+
+            result.innerHTML = html;
+        }
+
+        function saveTestData() {
+            const result = document.getElementById('testDataResult');
+            
+            // 保存测试项目数据
+            const testProjectData = {
+                name: '测试项目',
+                scenarioType: '智慧园区',
+                mergedAnalysisContent: '这是测试的文档分析内容。'.repeat(100),
+                requirementAnalysis: '这是测试的需求分析结果。'.repeat(200),
+                webSearchResults: '这是测试的网络搜索结果。'.repeat(50)
+            };
+            localStorage.setItem('smartcity_projectData', JSON.stringify(testProjectData));
+
+            // 保存测试后端请求数据
+            const testBackendRequest = {
+                timestamp: new Date().toISOString(),
+                apiConfig: { provider: 'glm', baseUrl: 'test', model: 'glm-4-plus' },
+                contentSizes: {
+                    mergedAnalysisContent: testProjectData.mergedAnalysisContent.length,
+                    requirementAnalysis: testProjectData.requirementAnalysis.length,
+                    webSearchResults: testProjectData.webSearchResults.length
+                },
+                contentPreviews: {
+                    mergedAnalysisContent: testProjectData.mergedAnalysisContent.substring(0, 500),
+                    requirementAnalysis: testProjectData.requirementAnalysis.substring(0, 500)
+                },
+                fullRequestData: testProjectData
+            };
+            localStorage.setItem('smartcity_backend_request_data', JSON.stringify(testBackendRequest));
+
+            // 保存测试后端响应数据
+            const testSolution = '这是测试生成的方案设计内容。'.repeat(500);
+            const testBackendResponse = {
+                timestamp: new Date().toISOString(),
+                success: true,
+                solutionDesignLength: testSolution.length,
+                solutionDesignPreview: testSolution.substring(0, 1000),
+                fullResponse: testSolution
+            };
+            localStorage.setItem('smartcity_backend_response_data', JSON.stringify(testBackendResponse));
+            localStorage.setItem('smartcity_solution_design', testSolution);
+
+            result.innerHTML = `<div class="status success">✅ 测试数据已保存！<br>项目数据: ${(testProjectData.mergedAnalysisContent.length + testProjectData.requirementAnalysis.length).toLocaleString()} 字符<br>方案设计: ${testSolution.length.toLocaleString()} 字符</div>`;
+        }
+
+        function clearTestData() {
+            localStorage.removeItem('smartcity_projectData');
+            localStorage.removeItem('smartcity_backend_request_data');
+            localStorage.removeItem('smartcity_backend_response_data');
+            localStorage.removeItem('smartcity_solution_design');
+            document.getElementById('testDataResult').innerHTML = '<div class="status info">🗑 测试数据已清除</div>';
+            checkLocalStorage();
+        }
+
+        function startRealTimeCheck() {
+            if (checkInterval) return;
+            
+            checkLocalStorage();
+            checkInterval = setInterval(checkLocalStorage, 1000);
+            document.getElementById('realTimeResult').innerHTML = '<div class="status success">▶ 实时监控已启动（每秒刷新）</div>';
+        }
+
+        function stopRealTimeCheck() {
+            if (checkInterval) {
+                clearInterval(checkInterval);
+                checkInterval = null;
+                document.getElementById('realTimeResult').innerHTML = '<div class="status info">⏸ 监控已停止</div>';
+            }
+        }
+
+        // 页面加载时自动检查
+        window.onload = function() {
+            checkLocalStorage();
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>Wikipedia 快速测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        button {
+            background: #4CAF50;
+            color: white;
+            padding: 15px 30px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px;
+        }
+        button:hover {
+            background: #45a049;
+        }
+        #results {
+            margin-top: 20px;
+            padding: 20px;
+            background: #f9f9f9;
+            border-radius: 5px;
+        }
+        .result-item {
+            padding: 15px;
+            margin: 10px 0;
+            background: white;
+            border-left: 4px solid #4CAF50;
+            border-radius: 3px;
+        }
+        .result-title {
+            font-size: 18px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 5px;
+        }
+        .result-url {
+            color: #2196F3;
+            font-size: 14px;
+            margin-bottom: 5px;
+        }
+        .result-desc {
+            color: #666;
+            font-size: 14px;
+        }
+        #log {
+            background: #263238;
+            color: #81C784;
+            padding: 15px;
+            border-radius: 5px;
+            font-family: monospace;
+            font-size: 12px;
+            max-height: 300px;
+            overflow-y: auto;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📚 Wikipedia 快速测试</h1>
+        <p>测试 Wikipedia API 是否可用</p>
+
+        <div>
+            <button onclick="testWikipedia('smart city')">🏙️ 测试 Smart City</button>
+            <button onclick="testWikipedia('artificial intelligence')">🤖 测试 AI</button>
+            <button onclick="testWikipedia('climate change')">🌍 测试 Climate</button>
+        </div>
+
+        <div id="results">
+            <p style="color: #999;">点击上方按钮开始测试...</p>
+        </div>
+
+        <div id="log"></div>
+    </div>
+
+    <script>
+        function log(msg) {
+            const logDiv = document.getElementById('log');
+            const time = new Date().toLocaleTimeString();
+            logDiv.innerHTML = `[${time}] ${msg}<br>` + logDiv.innerHTML;
+        }
+
+        async function testWikipedia(query) {
+            log(`🔍 开始搜索: ${query}`);
+
+            const resultsDiv = document.getElementById('results');
+            resultsDiv.innerHTML = '<p style="color: #2196F3;">⏳ 正在搜索...</p>';
+
+            try {
+                const url = `https://en.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(query)}&limit=5&namespace=0&format=json&origin=*`;
+                log(`📡 请求: ${url.substring(0, 80)}...`);
+
+                const response = await fetch(url);
+                log(`📥 响应状态: ${response.status}`);
+
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+
+                const data = await response.json();
+                log(`✅ 收到数据: ${JSON.stringify(data).substring(0, 100)}...`);
+
+                const titles = data[1] || [];
+                const descriptions = data[2] || [];
+                const urls = data[3] || [];
+
+                if (titles.length > 0) {
+                    log(`✅ 找到 ${titles.length} 条结果`);
+
+                    let html = `<p style="color: #4CAF50; font-weight: bold;">✅ 搜索成功！找到 ${titles.length} 条结果</p>`;
+
+                    titles.forEach((title, i) => {
+                        html += `
+                            <div class="result-item">
+                                <div class="result-title">${i + 1}. ${title}</div>
+                                <div class="result-url"><a href="${urls[i]}" target="_blank">${urls[i]}</a></div>
+                                <div class="result-desc">${descriptions[i] || '无描述'}</div>
+                            </div>
+                        `;
+                    });
+
+                    resultsDiv.innerHTML = html;
+                } else {
+                    log('⚠️ 未找到结果');
+                    resultsDiv.innerHTML = '<p style="color: #FF9800;">⚠️ 未找到结果，请尝试其他关键词</p>';
+                }
+
+            } catch (error) {
+                log(`❌ 错误: ${error.message}`);
+                resultsDiv.innerHTML = `
+                    <p style="color: #f44336;">❌ 搜索失败: ${error.message}</p>
+                    <p style="color: #666; font-size: 14px; margin-top: 10px;">
+                        可能的原因：<br>
+                        • 网络连接问题<br>
+                        • Wikipedia API 被防火墙阻止<br>
+                        • 需要使用 VPN
+                    </p>
+                `;
+            }
+        }
+
+        log('✅ 页面已加载');
+    </script>
+</body>
+</html>

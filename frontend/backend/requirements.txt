@@ -1,0 +1,7 @@
+# Python Dependencies for Smart City Backend
+
+# HTTP Requests
+requests>=2.31.0
+
+# Environment Variables
+python-dotenv>=1.0.0

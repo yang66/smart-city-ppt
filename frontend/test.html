@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>测试页面</title>
+</head>
+<body>
+    <h1>JavaScript加载测试</h1>
+    <div id="test-results"></div>
+
+    <script>
+        document.getElementById('test-results').innerHTML = '<p style="color:green;">基础JavaScript正常工作</p>';
+    </script>
+
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script>
+        document.getElementById('test-results').innerHTML += '<p style="color:green;">Vue 3已加载: ' + (typeof Vue !== 'undefined') + '</p>';
+    </script>
+
+    <script src="js/data-collection-enhanced.js?v=2"></script>
+    <script>
+        document.getElementById('test-results').innerHTML += '<p style="color:green;">data-collection-enhanced.js 已加载</p>';
+    </script>
+
+    <script src="js/requirement-analysis-enhanced.js?v=2"></script>
+    <script>
+        document.getElementById('test-results').innerHTML += '<p style="color:green;">requirement-analysis-enhanced.js 已加载</p>';
+    </script>
+
+    <script src="js/detail-writing-enhanced.js?v=2"></script>
+    <script>
+        document.getElementById('test-results').innerHTML += '<p style="color:green;">detail-writing-enhanced.js 已加载</p>';
+    </script>
+
+    <script src="js/outline-generation-enhanced.js?v=2"></script>
+    <script>
+        document.getElementById('test-results').innerHTML += '<p style="color:green;">outline-generation-enhanced.js 已加载</p>';
+    </script>
+
+    <script src="js/knowledge-base.js?v=2"></script>
+    <script>
+        document.getElementById('test-results').innerHTML += '<p style="color:green;">knowledge-base.js 已加载</p>';
+    </script>
+
+    <script src="js/app.js?v=2"></script>
+    <script>
+        document.getElementById('test-results').innerHTML += '<p style="color:green;">app.js 已加载</p>';
+
+        // 检查Vue应用是否初始化
+        setTimeout(() => {
+            if (typeof window.app !== 'undefined') {
+                document.getElementById('test-results').innerHTML += '<p style="color:green;">✅ Vue应用已成功初始化</p>';
+            } else {
+                document.getElementById('test-results').innerHTML += '<p style="color:red;">❌ Vue应用未初始化</p>';
+            }
+        }, 1000);
+    </script>
+</body>
+</html>

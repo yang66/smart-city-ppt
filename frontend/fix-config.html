@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>配置修复工具</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 min-h-screen p-8">
+    <div class="max-w-2xl mx-auto">
+        <h1 class="text-3xl font-bold mb-6 text-center">配置修复工具</h1>
+
+        <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+            <h2 class="text-xl font-semibold mb-4">当前问题</h2>
+            <div class="bg-red-50 border-l-4 border-red-500 p-4 mb-4">
+                <p class="text-red-700">
+                    <strong>错误：</strong>baseUrl 为 undefined
+                </p>
+                <p class="text-red-600 text-sm mt-2">
+                    原因：localStorage 中存储了旧的配置
+                </p>
+            </div>
+
+            <h3 class="font-semibold mb-2">检测到的 localStorage 配置：</h3>
+            <div id="currentConfig" class="bg-gray-900 text-green-400 p-4 rounded font-mono text-sm">
+                检查中...
+            </div>
+        </div>
+
+        <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+            <h2 class="text-xl font-semibold mb-4">修复方案</h2>
+
+            <button onclick="fixConfig()" class="w-full bg-blue-600 text-white px-6 py-4 rounded-lg hover:bg-blue-700 font-semibold text-lg mb-4">
+                🔧 一键修复配置
+            </button>
+
+            <div class="bg-blue-50 p-4 rounded text-sm">
+                <p class="font-semibold mb-2">此操作将：</p>
+                <ol class="list-decimal list-inside space-y-1">
+                    <li>清除所有 localStorage 配置</li>
+                    <li>重新加载正确的 config.json</li>
+                    <li>跳转到主应用</li>
+                </ol>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-lg shadow-md p-6">
+            <h2 class="text-xl font-semibold mb-4">手动操作</h2>
+            <div class="space-y-3">
+                <button onclick="clearLocalStorage()" class="w-full bg-yellow-500 text-white px-4 py-2 rounded hover:bg-yellow-600">
+                    仅清除 localStorage
+                </button>
+                <button onclick="viewConfigFile()" class="w-full bg-gray-500 text-white px-4 py-2 rounded hover:bg-gray-600">
+                    查看 config.json
+                </button>
+                <button onclick="goToMain()" class="w-full bg-green-500 text-white px-4 py-2 rounded hover:bg-green-600">
+                    返回主应用
+                </button>
+            </div>
+        </div>
+
+        <div id="log" class="mt-6 bg-white rounded-lg shadow-md p-6 hidden">
+            <h2 class="text-xl font-semibold mb-4">操作日志</h2>
+            <div id="logContent" class="bg-gray-900 text-green-400 p-4 rounded font-mono text-sm max-h-60 overflow-y-auto">
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 显示当前配置
+        function showCurrentConfig() {
+            const config = {
+                api_provider: localStorage.getItem('api_provider'),
+                api_key: localStorage.getItem('api_key'),
+                api_base_url: localStorage.getItem('api_base_url'),
+                api_model: localStorage.getItem('api_model'),
+                searchProvider: localStorage.getItem('searchProvider'),
+                searchEndpoint: localStorage.getItem('searchEndpoint')
+            };
+
+            const configDiv = document.getElementById('currentConfig');
+            configDiv.innerHTML = Object.entries(config)
+                .map(([key, value]) => {
+                    const displayValue = value === null ? '❌ null (未设置)' : `"${value}"`;
+                    const color = value === null ? 'text-red-400' : 'text-green-400';
+                    return `<div><span class="text-gray-400">${key}:</span> <span class="${color}">${displayValue}</span></div>`;
+                })
+                .join('');
+        }
+
+        // 日志函数
+        function log(message) {
+            const logDiv = document.getElementById('log');
+            const logContent = document.getElementById('logContent');
+            logDiv.classList.remove('hidden');
+            const time = new Date().toLocaleTimeString('zh-CN');
+            logContent.innerHTML += `<div>[${time}] ${message}</div>`;
+            logContent.scrollTop = logContent.scrollHeight;
+        }
+
+        // 清除 localStorage
+        function clearLocalStorage() {
+            log('🗑️ 清除 localStorage...');
+            localStorage.clear();
+            log('✅ localStorage 已清除');
+            showCurrentConfig();
+        }
+
+        // 查看配置文件
+        async function viewConfigFile() {
+            try {
+                log('📖 读取 config.json...');
+                const response = await fetch('config.json?' + Date.now());
+                const config = await response.json();
+                log('✅ config.json 内容：');
+                log(JSON.stringify(config, null, 2));
+            } catch (error) {
+                log(`❌ 读取失败: ${error.message}`);
+            }
+        }
+
+        // 一键修复
+        async function fixConfig() {
+            log('🔧 开始修复配置...');
+            log('');
+
+            // 步骤1：清除 localStorage
+            log('步骤 1/3: 清除 localStorage...');
+            localStorage.clear();
+            log('✅ localStorage 已清除');
+            log('');
+
+            // 步骤2：验证 config.json
+            log('步骤 2/3: 验证 config.json...');
+            try {
+                const response = await fetch('config.json?' + Date.now());
+                const config = await response.json();
+
+                if (config.api && config.api.baseUrl) {
+                    log(`✅ config.json 正确`);
+                    log(`   - provider: ${config.api.provider}`);
+                    log(`   - baseUrl: ${config.api.baseUrl}`);
+                    log(`   - model: ${config.api.model}`);
+                } else {
+                    log('❌ config.json 中 baseUrl 仍然为空！');
+                    return;
+                }
+            } catch (error) {
+                log(`❌ 读取 config.json 失败: ${error.message}`);
+                return;
+            }
+            log('');
+
+            // 步骤3：跳转到主应用
+            log('步骤 3/3: 跳转到主应用...');
+            log('✅ 修复完成！');
+            log('');
+            log('⏳ 3秒后自动跳转...');
+
+            setTimeout(() => {
+                window.location.href = 'index.html';
+            }, 3000);
+        }
+
+        // 返回主应用
+        function goToMain() {
+            window.location.href = 'index.html';
+        }
+
+        // 页面加载时显示配置
+        window.addEventListener('DOMContentLoaded', () => {
+            showCurrentConfig();
+            log('✅ 配置修复工具已加载');
+            log('💡 请点击"一键修复配置"按钮');
+        });
+    </script>
+</body>
+</html>

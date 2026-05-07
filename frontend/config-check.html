@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>系统配置检查</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .status-ok { color: #10b981; }
+        .status-error { color: #ef4444; }
+        .status-warning { color: #f59e0b; }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen p-8">
+    <div class="max-w-4xl mx-auto">
+        <h1 class="text-3xl font-bold mb-6">系统配置检查</h1>
+
+        <!-- AI API 配置 -->
+        <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+            <h2 class="text-xl font-semibold mb-4">AI API 配置</h2>
+            <div id="aiConfig" class="space-y-3 font-mono text-sm">
+                加载中...
+            </div>
+            <div class="mt-4 p-4 bg-gray-50 rounded">
+                <h3 class="font-semibold mb-2">需要配置：</h3>
+                <ol class="list-decimal list-inside space-y-1 text-sm">
+                    <li>点击右上角"配置 API"按钮</li>
+                    <li>选择 API 提供商（推荐：智谱 GLM）</li>
+                    <li>填写您的 API Key</li>
+                    <li>点击"保存配置"</li>
+                </ol>
+            </div>
+        </div>
+
+        <!-- 搜索 API 配置 -->
+        <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+            <h2 class="text-xl font-semibold mb-4">搜索 API 配置</h2>
+            <div id="searchConfig" class="space-y-3 font-mono text-sm">
+                加载中...
+            </div>
+            <div class="mt-4 p-4 bg-gray-50 rounded">
+                <h3 class="font-semibold mb-2">当前状态：</h3>
+                <div id="proxyStatus" class="text-sm"></div>
+            </div>
+        </div>
+
+        <!-- 服务状态 -->
+        <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+            <h2 class="text-xl font-semibold mb-4">服务状态</h2>
+            <div id="serviceStatus" class="space-y-3">
+                <div class="flex items-center justify-between p-3 bg-gray-50 rounded">
+                    <span>前端服务器 (8080)</span>
+                    <span id="frontendStatus" class="font-semibold">检查中...</span>
+                </div>
+                <div class="flex items-center justify-between p-3 bg-gray-50 rounded">
+                    <span>代理服务器 (3000)</span>
+                    <span id="proxyServerStatus" class="font-semibold">检查中...</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 快速操作 -->
+        <div class="bg-white rounded-lg shadow-md p-6">
+            <h2 class="text-xl font-semibold mb-4">快速操作</h2>
+            <div class="grid grid-cols-2 gap-4">
+                <button onclick="window.location.href='index.html'" class="bg-blue-500 text-white px-4 py-3 rounded hover:bg-blue-600">
+                    返回主应用
+                </button>
+                <button onclick="window.location.href='diagnostic-search.html'" class="bg-green-500 text-white px-4 py-3 rounded hover:bg-green-600">
+                    搜索 API 诊断
+                </button>
+                <button onclick="testAIConfig()" class="bg-purple-500 text-white px-4 py-3 rounded hover:bg-purple-600">
+                    测试 AI API
+                </button>
+                <button onclick="clearAllConfig()" class="bg-red-500 text-white px-4 py-3 rounded hover:bg-red-600">
+                    清除所有配置
+                </button>
+            </div>
+        </div>
+
+        <!-- 常见 API 提供商 -->
+        <div class="bg-white rounded-lg shadow-md p-6 mt-6">
+            <h2 class="text-xl font-semibold mb-4">常用 API 配置参考</h2>
+            <div class="space-y-4">
+                <div class="border-l-4 border-blue-500 pl-4">
+                    <h3 class="font-semibold">智谱 GLM（推荐）</h3>
+                    <ul class="text-sm mt-2 space-y-1">
+                        <li>官网：https://open.bigmodel.cn</li>
+                        <li>Base URL：https://open.bigmodel.cn/api/paas/v4</li>
+                        <li>模型：glm-4-flash（免费）、glm-4-plus</li>
+                    </ul>
+                </div>
+                <div class="border-l-4 border-orange-500 pl-4">
+                    <h3 class="font-semibold">DeepSeek</h3>
+                    <ul class="text-sm mt-2 space-y-1">
+                        <li>官网：https://platform.deepseek.com</li>
+                        <li>Base URL：https://api.deepseek.com/v1</li>
+                        <li>模型：deepseek-chat</li>
+                    </ul>
+                </div>
+                <div class="border-l-4 border-green-500 pl-4">
+                    <h3 class="font-semibold">OpenAI</h3>
+                    <ul class="text-sm mt-2 space-y-1">
+                        <li>官网：https://platform.openai.com</li>
+                        <li>Base URL：https://api.openai.com/v1</li>
+                        <li>模型：gpt-4o、gpt-4o-mini</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 初始化
+        async function init() {
+            checkAIConfig();
+            checkSearchConfig();
+            await checkServices();
+        }
+
+        // 检查 AI 配置
+        function checkAIConfig() {
+            const provider = localStorage.getItem('api_provider') || '未设置';
+            const apiKey = localStorage.getItem('api_key') || '';
+            const baseUrl = localStorage.getItem('api_base_url') || '';
+            const model = localStorage.getItem('api_model') || '';
+
+            const configDiv = document.getElementById('aiConfig');
+
+            const items = [
+                { label: 'API 提供商', value: provider, ok: provider !== '未设置' },
+                { label: 'API Key', value: apiKey ? `已配置 (${apiKey.substring(0, 15)}...)` : '❌ 未配置', ok: !!apiKey },
+                { label: 'Base URL', value: baseUrl || '❌ 未配置', ok: !!baseUrl },
+                { label: '模型', value: model || '使用默认', ok: true }
+            ];
+
+            configDiv.innerHTML = items.map(item => `
+                <div class="flex justify-between">
+                    <span>${item.label}:</span>
+                    <span class="${item.ok ? 'status-ok' : 'status-error'}">${item.value}</span>
+                </div>
+            `).join('');
+        }
+
+        // 检查搜索配置
+        function checkSearchConfig() {
+            const searchProvider = localStorage.getItem('searchProvider') || 'none';
+            const searchEndpoint = localStorage.getItem('searchEndpoint') || '';
+            const searchApiKey = localStorage.getItem('searchApiKey') || '';
+
+            const configDiv = document.getElementById('searchConfig');
+
+            const items = [
+                { label: '搜索提供商', value: searchProvider, ok: searchProvider !== 'none' },
+                { label: 'API 端点', value: searchEndpoint || '❌ 未配置', ok: !!searchEndpoint },
+                { label: 'API Key', value: searchApiKey ? '已配置' : '未配置', ok: true }
+            ];
+
+            configDiv.innerHTML = items.map(item => `
+                <div class="flex justify-between">
+                    <span>${item.label}:</span>
+                    <span class="${item.ok ? 'status-ok' : 'status-error'}">${item.value}</span>
+                </div>
+            `).join('');
+
+            // 代理服务器状态提示
+            const proxyStatusDiv = document.getElementById('proxyStatus');
+            if (searchEndpoint.includes('localhost:3000')) {
+                proxyStatusDiv.innerHTML = '<span class="status-ok">✅ 配置正确，使用本地代理服务器</span>';
+            } else if (searchEndpoint) {
+                proxyStatusDiv.innerHTML = `<span class="status-warning">⚠️ 使用自定义端点: ${searchEndpoint}</span>`;
+            } else {
+                proxyStatusDiv.innerHTML = '<span class="status-error">❌ 未配置搜索端点，建议使用: http://localhost:3000/api/search</span>';
+            }
+        }
+
+        // 检查服务状态
+        async function checkServices() {
+            // 前端服务（当前页面能访问就说明前端服务在运行）
+            document.getElementById('frontendStatus').innerHTML = '<span class="status-ok">✅ 运行中</span>';
+
+            // 代理服务器
+            try {
+                const response = await fetch('http://localhost:3000/health');
+                if (response.ok) {
+                    const data = await response.json();
+                    document.getElementById('proxyServerStatus').innerHTML = '<span class="status-ok">✅ 运行中</span>';
+                } else {
+                    document.getElementById('proxyServerStatus').innerHTML = '<span class="status-error">❌ 响应异常</span>';
+                }
+            } catch (error) {
+                document.getElementById('proxyServerStatus').innerHTML = '<span class="status-error">❌ 未运行（需要在命令行中启动）</span>';
+            }
+        }
+
+        // 测试 AI 配置
+        async function testAIConfig() {
+            const apiKey = localStorage.getItem('api_key');
+            const baseUrl = localStorage.getItem('api_base_url');
+            const provider = localStorage.getItem('api_provider');
+
+            if (!apiKey) {
+                alert('❌ 请先配置 API Key');
+                return;
+            }
+
+            if (!baseUrl) {
+                alert('❌ 请先配置 Base URL');
+                return;
+            }
+
+            alert(`✅ 配置看起来完整\n\n提供商: ${provider}\nBase URL: ${baseUrl}\n\n请在主应用中测试完整功能`);
+        }
+
+        // 清除所有配置
+        function clearAllConfig() {
+            if (confirm('确定要清除所有配置吗？')) {
+                localStorage.clear();
+                alert('✅ 所有配置已清除，请重新配置');
+                location.reload();
+            }
+        }
+
+        // 页面加载时初始化
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>

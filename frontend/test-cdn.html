@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html>
+<head><title>测试 CDN 可访问性</title></head>
+<body>
+    <h1>CDN 可访问性测试</h1>
+    <div id="results"></div>
+
+    <script>
+        const results = document.getElementById('results');
+
+        const cdns = [
+            { name: 'jsDelivr', url: 'https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js' },
+            { name: 'unpkg', url: 'https://unpkg.com/pptxgenjs@3.12.0/dist/pptxgen.bundle.js' },
+            { name: 'cdnjs (PptxGenJS不在上面)', url: 'https://cdnjs.cloudflare.com/ajax/libs/' }
+        ];
+
+        cdns.forEach(cdn => {
+            const div = document.createElement('div');
+            div.innerHTML = `<h3>${cdn.name}</h3><p>URL: ${cdn.url}</p>`;
+            results.appendChild(div);
+
+            fetch(cdn.url, { mode: 'no-cors' })
+                .then(() => {
+                    div.innerHTML += `<p style="color: green;">✅ 可访问</p>`;
+                })
+                .catch(err => {
+                    div.innerHTML += `<p style="color: red;">❌ 不可访问: ${err.message}</p>`;
+                });
+        });
+    </script>
+</body>
+</html>

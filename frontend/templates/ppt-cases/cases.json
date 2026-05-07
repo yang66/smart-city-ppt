@@ -1,0 +1,27 @@
+{
+  "cases": [],
+  "standardTemplates": [
+    {
+      "id": "template-tech-blue",
+      "name": "科技蓝模板",
+      "description": "适用于科技、互联网行业的专业模板",
+      "preview": "ppt-standard/template-tech-blue/preview.png",
+      "file": "ppt-standard/template-tech-blue/template.pptx",
+      "config": "ppt-standard/template-tech-blue/config.json",
+      "category": "technology",
+      "tags": ["科技", "互联网", "智慧城市", "蓝色"]
+    },
+    {
+      "id": "template-green",
+      "name": "绿色环保模板",
+      "description": "适用于环保、节能、可持续发展项目",
+      "preview": "ppt-standard/template-green/preview.png",
+      "file": "ppt-standard/template-green/template.pptx",
+      "config": "ppt-standard/template-green/config.json",
+      "category": "environment",
+      "tags": ["环保", "节能", "绿色", "可持续发展"]
+    }
+  ],
+  "version": "1.0.0",
+  "lastUpdated": "2026-02-03"
+}

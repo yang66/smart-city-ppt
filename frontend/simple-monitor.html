@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>简单监控</title>
+    <style>
+        body { font-family: monospace; padding: 20px; background: #1e1e1e; color: #d4d4d4; }
+        .log { background: #0d0d0d; padding: 15px; border-radius: 5px; margin: 10px 0; border-left: 3px solid #4ec9b0; }
+        .log-time { color: #808080; margin-right: 10px; }
+        .log-type { color: #4ec9b0; font-weight: bold; margin-right: 10px; }
+        button { background: #4ec9b0; color: #1e1e1e; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; margin: 5px; }
+        button:hover { background: #45b090; }
+        .data-box { background: #252526; padding: 15px; border-radius: 5px; margin: 10px 0; }
+        .highlight { color: #f44747; font-weight: bold; }
+        .success { color: #4ec9b0; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <h1>🔍 方案设计数据监控（简化版）</h1>
+    <button onclick="checkNow()">🔄 立即检查</button>
+    <button onclick="startAutoCheck()">▶ 自动检查（每秒）</button>
+    <button onclick="stopAutoCheck()">⏸ 停止</button>
+    <button onclick="showAllKeys()">🔑 显示所有键</button>
+    
+    <div id="result"></div>
+    <div id="autoResult"></div>
+    
+    <script>
+        let autoInterval = null;
+        let checkCount = 0;
+
+        function formatTime() {
+            return new Date().toLocaleTimeString('zh-CN', { hour12: false }) + '.' + String(new Date().getMilliseconds()).padStart(3, '0');
+        }
+
+        function addLog(type, message) {
+            const result = document.getElementById('result');
+            const log = document.createElement('div');
+            log.className = 'log';
+            log.innerHTML = `<span class="log-time">${formatTime()}</span><span class="log-type">[${type}]</span>${message}`;
+            result.insertBefore(log, result.firstChild);
+            
+            // 只保留最近20条
+            while (result.children.length > 20) {
+                result.removeChild(result.lastChild);
+            }
+        }
+
+        function checkNow() {
+            addLog('检查', '开始检查localStorage...');
+            
+            // 检查项目数据
+            const projectData = localStorage.getItem('smartcity_projectData');
+            if (projectData) {
+                try {
+                    const data = JSON.parse(projectData);
+                    const mergedLen = (data.mergedAnalysisContent || '').length;
+                    const reqLen = (data.requirementAnalysis || '').length;
+                    const searchLen = (data.webSearchResults || '').length;
+                    const total = mergedLen + reqLen + searchLen;
+                    addLog('项目数据', `✅ 存在 - 总计: <span class="success">${total.toLocaleString()}</span> 字符 (文档:${mergedLen}, 需求:${reqLen}, 搜索:${searchLen})`);
+                } catch (e) {
+                    addLog('项目数据', `❌ 解析失败: ${e.message}`);
+                }
+            } else {
+                addLog('项目数据', `<span class="highlight">❌ 不存在</span> - 请先在主页面保存项目数据`);
+            }
+
+            // 检查后端请求数据
+            const backendRequest = localStorage.getItem('smartcity_backend_request_data');
+            if (backendRequest) {
+                try {
+                    const data = JSON.parse(backendRequest);
+                    const mergedLen = (data.fullRequestData?.mergedAnalysisContent || data.contentSizes?.mergedAnalysisContent || 0);
+                    const reqLen = (data.fullRequestData?.requirementAnalysis || data.contentSizes?.requirementAnalysis || 0);
+                    const searchLen = (data.fullRequestData?.webSearchResults || data.contentSizes?.webSearchResults || 0);
+                    const total = mergedLen + reqLen + searchLen;
+                    addLog('后端请求', `✅ 存在 - 时间: ${new Date(data.timestamp).toLocaleTimeString()}, 总计: <span class="success">${total.toLocaleString()}</span> 字符`);
+                    addLog('详情', `  项目: ${data.projectInfo?.name || 'N/A'}`);
+                    addLog('详情', `  模型: ${data.apiConfig?.model || 'N/A'}`);
+                } catch (e) {
+                    addLog('后端请求', `❌ 解析失败: ${e.message}`);
+                }
+            } else {
+                addLog('后端请求', `<span class="highlight">❌ 不存在</span> - 请运行"方案设计"阶段`);
+            }
+
+            // 检查后端响应数据
+            const backendResponse = localStorage.getItem('smartcity_backend_response_data');
+            if (backendResponse) {
+                try {
+                    const data = JSON.parse(backendResponse);
+                    addLog('后端响应', `✅ 存在 - 时间: ${new Date(data.timestamp).toLocaleTimeString()}, 方案长度: <span class="success">${data.solutionDesignLength?.toLocaleString() || 'N/A'}</span> 字符`);
+                } catch (e) {
+                    addLog('后端响应', `❌ 解析失败: ${e.message}`);
+                }
+            } else {
+                addLog('后端响应', `<span class="highlight">❌ 不存在</span> - 方案设计还未生成完成`);
+            }
+
+            // 检查方案设计
+            const solution = localStorage.getItem('smartcity_solution_design');
+            if (solution) {
+                addLog('方案设计', `✅ 存在 - 长度: <span class="success">${solution.length.toLocaleString()}</span> 字符`);
+            } else {
+                addLog('方案设计', `<span class="highlight">❌ 不存在</span>`);
+            }
+        }
+
+        function startAutoCheck() {
+            if (autoInterval) return;
+            checkCount = 0;
+            addLog('系统', '▶ 开始自动检查（每秒刷新）...');
+            checkNow();
+            autoInterval = setInterval(() => {
+                checkCount++;
+                const autoResult = document.getElementById('autoResult');
+                autoResult.innerHTML = `<div class="data-box">自动检查运行中... 已检查 ${checkCount} 次</div>`;
+                checkNow();
+            }, 1000);
+        }
+
+        function stopAutoCheck() {
+            if (autoInterval) {
+                clearInterval(autoInterval);
+                autoInterval = null;
+                addLog('系统', '⏸ 停止自动检查');
+                document.getElementById('autoResult').innerHTML = '';
+            }
+        }
+
+        function showAllKeys() {
+            addLog('系统', '🔑 LocalStorage中的所有键:');
+            const allKeys = Object.keys(localStorage);
+            if (allKeys.length === 0) {
+                addLog('系统', '  (LocalStorage为空)');
+            } else {
+                allKeys.forEach(key => {
+                    const value = localStorage.getItem(key);
+                    addLog('系统', `  • ${key}: ${value.length.toLocaleString()} 字符`);
+                });
+            }
+        }
+
+        // 页面加载时自动检查一次
+        window.onload = function() {
+            addLog('系统', '✅ 监控页面已加载');
+            addLog('系统', '💡 提示：点击"自动检查"按钮开始实时监控');
+            addLog('系统', '💡 然后在主页面运行"方案设计"阶段');
+            checkNow();
+        };
+
+        // 监听storage事件
+        window.addEventListener('storage', function(e) {
+            if (e.key && e.key.includes('smartcity')) {
+                addLog('事件', `📡 检测到localStorage变化: ${e.key}`);
+                checkNow();
+            }
+        });
+    </script>
+</body>
+</html>

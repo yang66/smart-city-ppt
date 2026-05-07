@@ -1,0 +1,40 @@
+{
+  "content": {
+    "title": "智慧城市解决方案",
+    "slides": [
+      {
+        "type": "title",
+        "title": "智慧城市解决方案",
+        "subtitle": "构建智慧城市新生态",
+        "footer": "SmartCity System"
+      },
+      {
+        "type": "content",
+        "title": "核心功能",
+        "content": [
+          {
+            "type": "bullet",
+            "points": [
+              "智能化数据分析",
+              "可视化展示",
+              "自动化报告生成"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "style_config": {
+    "colors": {
+      "primary": "#0070C0",
+      "secondary": "#00B0F0"
+    },
+    "fonts": {
+      "title": {
+        "name": "Microsoft YaHei",
+        "size": 32,
+        "bold": true
+      }
+    }
+  }
+}

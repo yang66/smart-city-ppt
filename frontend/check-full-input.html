@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>方案设计完整输入查看器</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+
+        .header {
+            background: #2d2d30;
+            padding: 20px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+        }
+
+        .header h1 {
+            color: #4ec9b0;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            color: #808080;
+            margin-bottom: 15px;
+        }
+
+        .btn {
+            background: #0e639c;
+            color: #fff;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 3px;
+            cursor: pointer;
+            margin-right: 10px;
+            font-size: 13px;
+        }
+
+        .btn:hover {
+            background: #1177bb;
+        }
+
+        .btn-success {
+            background: #4ec9b0;
+            color: #1e1e1e;
+        }
+
+        .btn-secondary {
+            background: #3e3e42;
+        }
+
+        .section {
+            background: #252526;
+            border: 1px solid #3e3e42;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+
+        .section-header {
+            background: #2d2d30;
+            padding: 15px;
+            border-bottom: 1px solid #3e3e42;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+        }
+
+        .section-header:hover {
+            background: #37373d;
+        }
+
+        .section-title {
+            color: #dcdcaa;
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        .section-stats {
+            color: #808080;
+            font-size: 12px;
+        }
+
+        .section-content {
+            padding: 0;
+            max-height: 600px;
+            overflow-y: auto;
+        }
+
+        .section-content.collapsed {
+            display: none;
+        }
+
+        .content-box {
+            padding: 15px;
+            background: #1e1e1e;
+            margin: 0;
+            font-size: 12px;
+            line-height: 1.6;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        .content-box::-webkit-scrollbar {
+            width: 10px;
+            height: 10px;
+        }
+
+        .content-box::-webkit-scrollbar-track {
+            background: #1e1e1e;
+        }
+
+        .content-box::-webkit-scrollbar-thumb {
+            background: #424242;
+            border-radius: 5px;
+        }
+
+        .content-box::-webkit-scrollbar-thumb:hover {
+            background: #4e4e52;
+        }
+
+        .field-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 15px;
+            background: #2d2d30;
+            border-bottom: 1px solid #3e3e42;
+            font-size: 12px;
+        }
+
+        .field-name {
+            color: #9cdcfe;
+            font-weight: bold;
+        }
+
+        .field-stats {
+            color: #808080;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 3px;
+            font-size: 11px;
+            font-weight: bold;
+            margin-left: 10px;
+        }
+
+        .badge-success {
+            background: #4ec9b0;
+            color: #1e1e1e;
+        }
+
+        .badge-warning {
+            background: #ce9178;
+            color: #1e1e1e;
+        }
+
+        .badge-info {
+            background: #569cd6;
+            color: #fff;
+        }
+
+        .copy-btn {
+            background: #3e3e42;
+            border: none;
+            color: #d4d4d4;
+            padding: 5px 10px;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 11px;
+            margin-left: 10px;
+        }
+
+        .copy-btn:hover {
+            background: #4e4e52;
+        }
+
+        .summary-card {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .card {
+            background: #252526;
+            border: 1px solid #3e3e42;
+            border-radius: 5px;
+            padding: 15px;
+        }
+
+        .card-title {
+            color: #9cdcfe;
+            font-size: 12px;
+            margin-bottom: 10px;
+        }
+
+        .card-value {
+            color: #4ec9b0;
+            font-size: 24px;
+            font-weight: bold;
+        }
+
+        .card-unit {
+            color: #808080;
+            font-size: 12px;
+            margin-left: 5px;
+        }
+
+        .alert {
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+        }
+
+        .alert-warning {
+            background: #ce9178;
+            color: #1e1e1e;
+        }
+
+        .alert-success {
+            background: #4ec9b0;
+            color: #1e1e1e;
+        }
+
+        .tabs {
+            display: flex;
+            background: #2d2d30;
+            border-bottom: 1px solid #3e3e42;
+        }
+
+        .tab {
+            padding: 12px 20px;
+            cursor: pointer;
+            color: #808080;
+            border-right: 1px solid #3e3e42;
+            font-size: 13px;
+        }
+
+        .tab:hover {
+            background: #37373d;
+        }
+
+        .tab.active {
+            background: #252526;
+            color: #4ec9b0;
+            border-bottom: 2px solid #4ec9b0;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .json-viewer {
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 12px;
+            line-height: 1.5;
+        }
+
+        .json-key {
+            color: #9cdcfe;
+        }
+
+        .json-string {
+            color: #ce9178;
+        }
+
+        .json-number {
+            color: #b5cea8;
+        }
+
+        .json-boolean {
+            color: #569cd6;
+        }
+
+        .json-null {
+            color: #808080;
+        }
+
+        .search-highlight {
+            background: #264f78;
+            color: #fff;
+            padding: 2px 4px;
+            border-radius: 2px;
+        }
+
+        .export-section {
+            background: #252526;
+            border: 1px solid #3e3e42;
+            border-radius: 5px;
+            padding: 15px;
+            margin-bottom: 20px;
+        }
+
+        .export-section h3 {
+            color: #dcdcaa;
+            margin-bottom: 15px;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔍 方案设计完整输入查看器</h1>
+            <p>查看智能体实际接收的完整输入内容（无截断、无省略）</p>
+            <button class="btn" onclick="loadData()">🔄 重新加载数据</button>
+            <button class="btn btn-success" onclick="exportAllData()">💾 导出所有数据到文件</button>
+            <button class="btn btn-secondary" onclick="copyAllJson()">📋 复制完整JSON</button>
+        </div>
+
+        <div id="alert-container"></div>
+
+        <!-- 总览卡片 -->
+        <div class="summary-card">
+            <div class="card">
+                <div class="card-title">📄 文档分析内容</div>
+                <div class="card-value" id="merged-length">0</div>
+                <div class="card-unit">字符</div>
+            </div>
+            <div class="card">
+                <div class="card-title">📊 需求分析结果</div>
+                <div class="card-value" id="requirement-length">0</div>
+                <div class="card-unit">字符</div>
+            </div>
+            <div class="card">
+                <div class="card-title">🌐 网络搜索结果</div>
+                <div class="card-value" id="search-length">0</div>
+                <div class="card-unit">字符</div>
+            </div>
+            <div class="card">
+                <div class="card-title">📦 总输入大小</div>
+                <div class="card-value" id="total-length">0</div>
+                <div class="card-unit">字符</div>
+            </div>
+        </div>
+
+        <!-- 导出区域 -->
+        <div class="export-section">
+            <h3>💾 导出选项</h3>
+            <button class="btn" onclick="exportAsJson()">导出为JSON</button>
+            <button class="btn" onclick="exportAsMarkdown()">导出为Markdown文档</button>
+            <button class="btn" onclick="exportAsText()">导出为纯文本</button>
+        </div>
+
+        <!-- 内容查看区域 -->
+        <div class="section">
+            <div class="tabs">
+                <div class="tab active" onclick="switchTab('basic')">📋 基本字段</div>
+                <div class="tab" onclick="switchTab('merged')">📄 文档分析</div>
+                <div class="tab" onclick="switchTab('requirement')">📊 需求分析</div>
+                <div class="tab" onclick="switchTab('search')">🌐 网络搜索</div>
+                <div class="tab" onclick="switchTab('full')">📡 完整请求</div>
+            </div>
+
+            <!-- 基本字段 -->
+            <div id="tab-basic" class="tab-content active">
+                <div class="section">
+                    <div class="section-header" onclick="toggleSection(this)">
+                        <span class="section-title">基本项目信息（完整内容）</span>
+                        <span class="section-stats">点击展开/收起</span>
+                    </div>
+                    <div class="section-content">
+                        <div class="content-box" id="basic-content"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 文档分析 -->
+            <div id="tab-merged" class="tab-content">
+                <div class="section">
+                    <div class="field-info">
+                        <span class="field-name">mergedAnalysisContent</span>
+                        <span class="field-stats">
+                            长度: <span id="merged-stats">0</span> 字符
+                            <button class="copy-btn" onclick="copyContent('merged')">📋 复制</button>
+                        </span>
+                    </div>
+                    <div class="section-content">
+                        <div class="content-box" id="merged-content">等待加载...</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 需求分析 -->
+            <div id="tab-requirement" class="tab-content">
+                <div class="section">
+                    <div class="field-info">
+                        <span class="field-name">requirementAnalysis</span>
+                        <span class="field-stats">
+                            长度: <span id="requirement-stats">0</span> 字符
+                            <button class="copy-btn" onclick="copyContent('requirement')">📋 复制</button>
+                        </span>
+                    </div>
+                    <div class="section-content">
+                        <div class="content-box" id="requirement-content">等待加载...</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 网络搜索 -->
+            <div id="tab-search" class="tab-content">
+                <div class="section">
+                    <div class="field-info">
+                        <span class="field-name">webSearchResults</span>
+                        <span class="field-stats">
+                            长度: <span id="search-stats">0</span> 字符
+                            <button class="copy-btn" onclick="copyContent('search')">📋 复制</button>
+                        </span>
+                    </div>
+                    <div class="section-content">
+                        <div class="content-box" id="search-content">等待加载...</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 完整请求 -->
+            <div id="tab-full" class="tab-content">
+                <div class="section">
+                    <div class="field-info">
+                        <span class="field-name">完整后端请求体（将发送给 http://localhost:4000/api/solution-design）</span>
+                        <span class="field-stats">
+                            <button class="copy-btn" onclick="copyContent('full')">📋 复制完整JSON</button>
+                        </span>
+                    </div>
+                    <div class="section-content">
+                        <div class="content-box json-viewer" id="full-content">等待加载...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Token 估算 -->
+        <div class="section">
+            <div class="section-header" onclick="toggleSection(this)">
+                <span class="section-title">📊 Token 估算（基于中文字符）</span>
+                <span class="section-stats">点击展开/收起</span>
+            </div>
+            <div class="section-content collapsed">
+                <div class="content-box" id="token-estimate"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentData = null;
+
+        function loadData() {
+            // 读取项目数据
+            const projectDataJson = localStorage.getItem('smartcity_projectData');
+            const projectData = projectDataJson ? JSON.parse(projectDataJson) : {};
+
+            // 读取API配置
+            const apiProvider = localStorage.getItem('api_provider') || 'glm';
+            const apiKey = localStorage.getItem('api_key') || '';
+            const baseUrl = localStorage.getItem('api_base_url') || 'https://open.bigmodel.cn/api/paas/v4';
+            const model = localStorage.getItem('api_model') || 'glm-4-plus';
+
+            // 构建完整请求数据（模拟后端接收）
+            currentData = {
+                name: projectData.name || '',
+                scenarioType: projectData.scenarioType || '',
+                budget: projectData.budget || '',
+                location: projectData.location || '',
+                timeline: projectData.timeline || '',
+                stakeholders: projectData.stakeholders || '',
+                solutionStrategy: projectData.solutionStrategy || '',
+                mergedAnalysisContent: projectData.mergedAnalysisContent || '',
+                requirementAnalysis: projectData.requirementAnalysis || '',
+                webSearchResults: projectData.webSearchResults || '',
+                apiProvider: apiProvider,
+                apiKey: apiKey,
+                baseUrl: baseUrl,
+                model: model
+            };
+
+            // 更新统计
+            const mergedLength = (currentData.mergedAnalysisContent || '').length;
+            const requirementLength = (currentData.requirementAnalysis || '').length;
+            const searchLength = (currentData.webSearchResults || '').length;
+            const totalLength = mergedLength + requirementLength + searchLength;
+
+            document.getElementById('merged-length').textContent = mergedLength.toLocaleString();
+            document.getElementById('requirement-length').textContent = requirementLength.toLocaleString();
+            document.getElementById('search-length').textContent = searchLength.toLocaleString();
+            document.getElementById('total-length').textContent = totalLength.toLocaleString();
+
+            // 更新详细内容
+            document.getElementById('merged-stats').textContent = mergedLength.toLocaleString();
+            document.getElementById('requirement-stats').textContent = requirementLength.toLocaleString();
+            document.getElementById('search-stats').textContent = searchLength.toLocaleString();
+
+            // 基本字段
+            const basicFields = {
+                '项目名称 (name)': currentData.name,
+                '场景类型 (scenarioType)': currentData.scenarioType,
+                '预算 (budget)': currentData.budget,
+                '地理位置 (location)': currentData.location,
+                '项目周期 (timeline)': currentData.timeline,
+                '利益相关者 (stakeholders)': currentData.stakeholders,
+                '方案策略 (solutionStrategy)': currentData.solutionStrategy
+            };
+
+            let basicHtml = '';
+            for (const [key, value] of Object.entries(basicFields)) {
+                const hasValue = value && value.length > 0;
+                basicHtml += `【${key}】\n`;
+                basicHtml += hasValue ? `${value}\n\n` : `(未填写)\n\n`;
+            }
+            document.getElementById('basic-content').textContent = basicHtml;
+
+            // 文档分析
+            document.getElementById('merged-content').textContent =
+                currentData.mergedAnalysisContent || '(无数据)';
+            document.getElementById('merged-content').style.color =
+                mergedLength > 0 ? '#4ec9b0' : '#ce9178';
+
+            // 需求分析
+            document.getElementById('requirement-content').textContent =
+                currentData.requirementAnalysis || '(无数据)';
+            document.getElementById('requirement-content').style.color =
+                requirementLength > 0 ? '#4ec9b0' : '#ce9178';
+
+            // 网络搜索
+            document.getElementById('search-content').textContent =
+                currentData.webSearchResults || '(无数据)';
+            document.getElementById('search-content').style.color =
+                searchLength > 0 ? '#4ec9b0' : '#ce9178';
+
+            // 完整请求JSON
+            const fullJson = JSON.stringify(currentData, null, 2);
+            document.getElementById('full-content').innerHTML = syntaxHighlight(fullJson);
+
+            // Token 估算
+            const tokenEstimate = `
+📊 输入Token估算（仅供参考）
+
+基本字段：${(basicFields.name + currentData.scenarioType + currentData.budget + currentData.location + currentData.timeline + currentData.stakeholders + currentData.solutionStrategy).length} 字符
+文档分析：${mergedLength} 字符
+需求分析：${requirementLength} 字符
+网络搜索：${searchLength} 字符
+
+总字符数：${totalLength} 字符
+
+📌 Token估算规则（中文）：
+- 约每个汉字 = 1.5-2 tokens
+- 约每个英文单词 = 1 token
+- 估算范围：${Math.floor(totalLength * 1.5).toLocaleString()} - ${Math.ceil(totalLength * 2).toLocaleString()} tokens
+
+📌 模型上下文限制参考：
+- GLM-4-Plus: 128K tokens
+- GPT-4: 8K-32K tokens
+- Claude 3: 200K tokens
+
+⚠️ 注意：实际token数可能因模型分词器而异
+            `.trim();
+            document.getElementById('token-estimate').textContent = tokenEstimate;
+
+            // 显示警告
+            const alerts = [];
+            const alertContainer = document.getElementById('alert-container');
+            alertContainer.innerHTML = '';
+
+            if (!currentData.name) {
+                alerts.push('⚠️ 项目名称未填写，这是必填字段！');
+            }
+            if (!currentData.scenarioType) {
+                alerts.push('⚠️ 场景类型未选择，这是必填字段！');
+            }
+            if (mergedLength === 0 && requirementLength === 0) {
+                alerts.push('⚠️ 缺少文档分析和需求分析结果，建议先完成资料收集和需求分析阶段！');
+            }
+            if (totalLength > 50000) {
+                alerts.push('ℹ️ 输入内容较大（>50000字符），建议关注模型上下文限制');
+            }
+
+            if (alerts.length > 0) {
+                alertContainer.innerHTML = '<div class="alert alert-warning">' + alerts.join('<br>') + '</div>';
+            } else {
+                alertContainer.innerHTML = '<div class="alert alert-success">✅ 所有必需字段已填写，可以进行方案设计！</div>';
+            }
+        }
+
+        function switchTab(tabName) {
+            // 隐藏所有tab内容
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            // 移除所有tab的active状态
+            document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+            // 激活选中的tab
+            document.getElementById('tab-' + tabName).classList.add('active');
+            event.target.classList.add('active');
+        }
+
+        function toggleSection(header) {
+            const content = header.nextElementSibling;
+            content.classList.toggle('collapsed');
+        }
+
+        function copyContent(type) {
+            let content = '';
+            switch(type) {
+                case 'merged':
+                    content = currentData.mergedAnalysisContent || '';
+                    break;
+                case 'requirement':
+                    content = currentData.requirementAnalysis || '';
+                    break;
+                case 'search':
+                    content = currentData.webSearchResults || '';
+                    break;
+                case 'full':
+                    content = JSON.stringify(currentData, null, 2);
+                    break;
+            }
+
+            navigator.clipboard.writeText(content).then(() => {
+                alert('✅ 已复制到剪贴板！');
+            }).catch(err => {
+                console.error('复制失败:', err);
+                alert('❌ 复制失败，请手动选择复制');
+            });
+        }
+
+        function copyAllJson() {
+            const content = JSON.stringify(currentData, null, 2);
+            navigator.clipboard.writeText(content).then(() => {
+                alert('✅ 完整JSON已复制到剪贴板！');
+            }).catch(err => {
+                console.error('复制失败:', err);
+            });
+        }
+
+        function exportAsJson() {
+            const blob = new Blob([JSON.stringify(currentData, null, 2)], { type: 'application/json' });
+            downloadBlob(blob, 'solution-design-input.json');
+        }
+
+        function exportAsMarkdown() {
+            let md = '# 方案设计输入数据\n\n';
+            md += '生成时间: ' + new Date().toLocaleString() + '\n\n';
+
+            md += '## 基本项目信息\n\n';
+            md += `- 项目名称: ${currentData.name}\n`;
+            md += `- 场景类型: ${currentData.scenarioType}\n`;
+            md += `- 预算: ${currentData.budget}\n`;
+            md += `- 地理位置: ${currentData.location}\n`;
+            md += `- 项目周期: ${currentData.timeline}\n`;
+            md += `- 利益相关者: ${currentData.stakeholders}\n`;
+            md += `- 方案策略: ${currentData.solutionStrategy}\n\n`;
+
+            md += '## 文档分析内容\n\n';
+            md += currentData.mergedAnalysisContent || '(无数据)\n\n';
+
+            md += '## 需求分析结果\n\n';
+            md += currentData.requirementAnalysis || '(无数据)\n\n';
+
+            md += '## 网络搜索结果\n\n';
+            md += currentData.webSearchResults || '(无数据)\n';
+
+            const blob = new Blob([md], { type: 'text/markdown' });
+            downloadBlob(blob, 'solution-design-input.md');
+        }
+
+        function exportAsText() {
+            let text = '方案设计输入数据\n';
+            text += '='.repeat(50) + '\n\n';
+            text += '生成时间: ' + new Date().toLocaleString() + '\n\n';
+
+            text += '【基本项目信息】\n';
+            text += `项目名称: ${currentData.name}\n`;
+            text += `场景类型: ${currentData.scenarioType}\n`;
+            text += `预算: ${currentData.budget}\n`;
+            text += `地理位置: ${currentData.location}\n`;
+            text += `项目周期: ${currentData.timeline}\n`;
+            text += `利益相关者: ${currentData.stakeholders}\n`;
+            text += `方案策略: ${currentData.solutionStrategy}\n\n`;
+
+            text += '='.repeat(50) + '\n\n';
+            text += '【文档分析内容】\n\n';
+            text += currentData.mergedAnalysisContent || '(无数据)\n\n';
+
+            text += '='.repeat(50) + '\n\n';
+            text += '【需求分析结果】\n\n';
+            text += currentData.requirementAnalysis || '(无数据)\n\n';
+
+            text += '='.repeat(50) + '\n\n';
+            text += '【网络搜索结果】\n\n';
+            text += currentData.webSearchResults || '(无数据)\n';
+
+            const blob = new Blob([text], { type: 'text/plain' });
+            downloadBlob(blob, 'solution-design-input.txt');
+        }
+
+        function exportAllData() {
+            exportAsMarkdown();
+        }
+
+        function downloadBlob(blob, filename) {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        function syntaxHighlight(json) {
+            json = json.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            return json.replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g, function (match) {
+                let cls = 'json-number';
+                if (/^"/.test(match)) {
+                    if (/:$/.test(match)) {
+                        cls = 'json-key';
+                    } else {
+                        cls = 'json-string';
+                    }
+                } else if (/true|false/.test(match)) {
+                    cls = 'json-boolean';
+                } else if (/null/.test(match)) {
+                    cls = 'json-null';
+                }
+                return '<span class="' + cls + '">' + match + '</span>';
+            });
+        }
+
+        // 页面加载时自动加载数据
+        window.onload = function() {
+            loadData();
+        };
+    </script>
+</body>
+</html>

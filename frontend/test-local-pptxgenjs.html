@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>测试本地 PptxGenJS</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .success { color: green; font-weight: bold; font-size: 18px; }
+        .error { color: red; font-weight: bold; font-size: 18px; }
+        .info { color: blue; }
+    </style>
+</head>
+<body>
+    <h1>📦 本地 PptxGenJS 加载测试</h1>
+    <div id="results"></div>
+
+    <!-- 使用本地文件 -->
+    <script src="/libs/pptxgen.bundle.js"></script>
+    <script>
+        const results = document.getElementById('results');
+
+        function log(msg, type = 'info') {
+            const div = document.createElement('div');
+            div.className = type;
+            div.innerHTML = msg;
+            results.appendChild(div);
+        }
+
+        log('正在加载本地文件: /libs/pptxgen.bundle.js...', 'info');
+
+        setTimeout(() => {
+            if (typeof window.PptxGenJS !== 'undefined') {
+                log('✅ 成功！PptxGenJS 已从本地加载', 'success');
+                log('全局变量类型: ' + typeof window.PptxGenJS, 'success');
+
+                // 尝试创建实例
+                try {
+                    const pptx = new PptxGenJS();
+                    log('✅ 成功创建 PptxGenJS 实例', 'success');
+                    log('<hr>', 'info');
+                    log('<strong style="color: green; font-size: 20px;">🎉 本地文件工作正常！</strong>', 'success');
+                    log('现在请返回主页面，按 <strong>Ctrl + Shift + R</strong> 强制刷新', 'info');
+                    log('如果还是不行，请清除浏览器缓存后重试', 'info');
+                } catch (e) {
+                    log('❌ 创建实例失败: ' + e.message, 'error');
+                }
+            } else {
+                log('❌ 失败！PptxGenJS 未加载', 'error');
+                log('请检查文件是否位于: D:\\SmartCityPPT\\frontend\\libs\\pptxgen.bundle.js', 'info');
+
+                // 调试信息
+                log('<hr>调试信息:', 'info');
+                log('Window 对象上 P 开头的属性:', 'info');
+                const pVars = Object.keys(window).filter(k => k.startsWith('P'));
+                pVars.forEach(key => {
+                    log('  - ' + key + ': ' + typeof window[key], 'info');
+                });
+            }
+        }, 500);
+    </script>
+</body>
+</html>

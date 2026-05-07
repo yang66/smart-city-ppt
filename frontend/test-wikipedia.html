@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wikipedia 搜索测试</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-indigo-100 min-h-screen p-8">
+    <div class="max-w-4xl mx-auto">
+        <!-- 标题 -->
+        <div class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-gray-800 mb-2">📚 Wikipedia 搜索测试</h1>
+            <p class="text-gray-600">完全免费 • 无需API Key • 立即可用</p>
+        </div>
+
+        <!-- 说明 -->
+        <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+            <h2 class="text-2xl font-semibold mb-4">✨ Wikipedia API 优势</h2>
+            <div class="grid md:grid-cols-3 gap-4">
+                <div class="text-center p-4 bg-green-50 rounded-lg">
+                    <div class="text-3xl mb-2">💰</div>
+                    <h3 class="font-semibold">完全免费</h3>
+                    <p class="text-sm text-gray-600">无需付费，无限使用</p>
+                </div>
+                <div class="text-center p-4 bg-blue-50 rounded-lg">
+                    <div class="text-3xl mb-2">🔑</div>
+                    <h3 class="font-semibold">无需API Key</h3>
+                    <p class="text-sm text-gray-600">即开即用，零配置</p>
+                </div>
+                <div class="text-center p-4 bg-purple-50 rounded-lg">
+                    <div class="text-3xl mb-2">📖</div>
+                    <h3 class="font-semibold">权威内容</h3>
+                    <p class="text-sm text-gray-600">高质量的百科知识</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 搜索区域 -->
+        <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+            <h2 class="text-2xl font-semibold mb-4">🔍 快速测试</h2>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+                <button onclick="testSearch('smart city')" class="p-3 bg-blue-100 rounded-lg hover:bg-blue-200 transition-colors">
+                    <div class="font-semibold">🏙️ Smart City</div>
+                    <div class="text-xs text-gray-600">智慧城市</div>
+                </button>
+                <button onclick="testSearch('artificial intelligence')" class="p-3 bg-green-100 rounded-lg hover:bg-green-200 transition-colors">
+                    <div class="font-semibold">🤖 AI</div>
+                    <div class="text-xs text-gray-600">人工智能</div>
+                </button>
+                <button onclick="testSearch('climate change')" class="p-3 bg-yellow-100 rounded-lg hover:bg-yellow-200 transition-colors">
+                    <div class="font-semibold">🌍 Climate</div>
+                    <div class="text-xs text-gray-600">气候变化</div>
+                </button>
+                <button onclick="testSearch('blockchain')" class="p-3 bg-purple-100 rounded-lg hover:bg-purple-200 transition-colors">
+                    <div class="font-semibold">⛓️ Blockchain</div>
+                    <div class="text-xs text-gray-600">区块链</div>
+                </button>
+            </div>
+
+            <div class="flex gap-3 mb-4">
+                <input type="text" id="searchInput" placeholder="输入搜索关键词（英文效果更好）..."
+                       class="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <select id="resultCount" class="px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="3">3 条</option>
+                    <option value="5" selected>5 条</option>
+                    <option value="10">10 条</option>
+                </select>
+                <button onclick="customSearch()" class="px-8 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 font-semibold">
+                    搜索
+                </button>
+            </div>
+
+            <div class="p-3 bg-yellow-50 border border-yellow-200 rounded-lg text-sm">
+                <strong>💡 提示：</strong>
+                Wikipedia API 对英文搜索支持最好。中文词汇建议使用英文翻译搜索，如"智慧城市"→"smart city"。
+            </div>
+        </div>
+
+        <!-- 结果区域 -->
+        <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+            <h2 class="text-2xl font-semibold mb-4">📊 搜索结果</h2>
+            <div id="results" class="space-y-4">
+                <p class="text-gray-500 text-center py-8">点击上方按钮开始测试...</p>
+            </div>
+        </div>
+
+        <!-- 日志区域 -->
+        <div class="bg-white rounded-lg shadow-md p-6">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-2xl font-semibold">📜 详细日志</h2>
+                <button onclick="clearLog()" class="px-4 py-2 bg-gray-200 text-gray-700 rounded hover:bg-gray-300 text-sm">
+                    清除日志
+                </button>
+            </div>
+            <pre id="log" class="bg-gray-900 text-green-400 p-4 rounded-lg text-sm overflow-auto max-h-96 font-mono"></pre>
+        </div>
+    </div>
+
+    <script>
+        // Wikipedia API
+        const WIKIPEDIA_API = 'https://en.wikipedia.org/w/api.php';
+
+        // 初始化
+        window.addEventListener('DOMContentLoaded', () => {
+            log('✅ Wikipedia 测试工具已加载', 'success');
+            log('📝 这是一个完全免费的搜索API，无需任何配置', 'info');
+        });
+
+        // 日志函数
+        function log(message, type = 'info') {
+            const timestamp = new Date().toLocaleTimeString();
+            const colors = {
+                info: 'text-blue-400',
+                success: 'text-green-400',
+                error: 'text-red-400',
+                warning: 'text-yellow-400'
+            };
+            const icons = {
+                info: 'ℹ️',
+                success: '✅',
+                error: '❌',
+                warning: '⚠️'
+            };
+            const logDiv = document.getElementById('log');
+            logDiv.innerHTML += `<div class="${colors[type]}">[${timestamp}] ${icons[type]} ${message}</div>`;
+            logDiv.scrollTop = logDiv.scrollHeight;
+        }
+
+        function clearLog() {
+            document.getElementById('log').innerHTML = '';
+            log('日志已清除', 'info');
+        }
+
+        // 快速测试
+        async function testSearch(query) {
+            document.getElementById('searchInput').value = query;
+            await performSearch(query, 5);
+        }
+
+        // 自定义搜索
+        async function customSearch() {
+            const query = document.getElementById('searchInput').value.trim();
+            const count = parseInt(document.getElementById('resultCount').value) || 5;
+
+            if (!query) {
+                log('❌ 请输入搜索关键词', 'error');
+                return;
+            }
+
+            await performSearch(query, count);
+        }
+
+        // 执行搜索
+        async function performSearch(query, count) {
+            clearLog();
+            log(`🔍 开始搜索: "${query}" (count: ${count})`, 'info');
+
+            const resultsDiv = document.getElementById('results');
+            resultsDiv.innerHTML = '<p class="text-blue-600 text-center py-8">🔍 正在搜索...</p>';
+
+            const startTime = Date.now();
+
+            try {
+                const url = `${WIKIPEDIA_API}?action=opensearch&search=${encodeURIComponent(query)}&limit=${count}&namespace=0&format=json&origin=*`;
+                log(`📡 请求URL: ${url.substring(0, 100)}...`, 'info');
+
+                const response = await fetch(url, {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+
+                const duration = Date.now() - startTime;
+                log(`📥 响应状态: ${response.status} (${duration}ms)`, 'info');
+
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+
+                const data = await response.json();
+                log(`✅ API调用成功`, 'success');
+
+                // 解析结果: [query, [titles], [descriptions], [urls]]
+                const titles = data[1] || [];
+                const descriptions = data[2] || [];
+                const urls = data[3] || [];
+
+                if (titles.length > 0) {
+                    log(`✓ 找到 ${titles.length} 条结果`, 'success');
+
+                    let html = `<p class="text-green-600 mb-4 text-center">✅ 搜索成功！找到 ${titles.length} 条结果 (耗时: ${duration}ms)</p>`;
+
+                    titles.forEach((title, index) => {
+                        html += `
+                            <div class="border rounded-lg p-4 bg-gray-50 hover:bg-gray-100 transition-colors">
+                                <h3 class="font-semibold text-lg mb-2 text-blue-800">
+                                    ${index + 1}. ${title}
+                                </h3>
+                                <p class="text-sm text-gray-600 mb-2">
+                                    <a href="${urls[index]}" target="_blank" class="text-blue-600 hover:underline">${urls[index]}</a>
+                                </p>
+                                <p class="text-gray-700">${descriptions[index] || 'No description available'}</p>
+                                <p class="text-xs text-gray-500 mt-2">来源: Wikipedia</p>
+                            </div>
+                        `;
+                    });
+
+                    resultsDiv.innerHTML = html;
+                    log('✅ 结果已渲染', 'success');
+
+                } else {
+                    log('⚠️ 未找到结果', 'warning');
+                    resultsDiv.innerHTML = '<p class="text-yellow-600 text-center py-8">⚠️ 未找到相关结果，请尝试其他关键词</p>';
+                }
+
+            } catch (error) {
+                log(`❌ 搜索失败: ${error.message}`, 'error');
+                resultsDiv.innerHTML = `
+                    <div class="bg-red-50 border border-red-200 rounded-lg p-6">
+                        <h3 class="text-red-800 font-semibold text-lg mb-2">❌ 搜索失败</h3>
+                        <p class="text-red-700 mb-4">${error.message}</p>
+                        <div class="text-sm text-gray-700">
+                            <p class="font-semibold mb-2">可能的原因：</p>
+                            <ul class="list-disc list-inside space-y-1">
+                                <li>网络连接问题</li>
+                                <li>Wikipedia API暂时不可用</li>
+                                <li>CORS限制（较少见）</li>
+                            </ul>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+    </script>
+</body>
+</html>

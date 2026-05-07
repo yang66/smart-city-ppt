@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>真实数据侦测器</title>
+    <style>
+        body {
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 20px;
+            margin: 0;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        .header {
+            background: #2d2d30;
+            padding: 20px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            border: 2px solid #4ec9b0;
+        }
+        .header h1 {
+            color: #4ec9b0;
+            margin: 0 0 10px 0;
+        }
+        .subtitle {
+            color: #808080;
+            font-size: 14px;
+        }
+        .btn {
+            background: #4ec9b0;
+            color: #1e1e1e;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: bold;
+            margin-right: 10px;
+        }
+        .btn:hover {
+            background: #45b090;
+        }
+        .btn-secondary {
+            background: #3e3e42;
+            color: #d4d4d4;
+        }
+        .btn-secondary:hover {
+            background: #4e4e52;
+        }
+        .status {
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            font-weight: bold;
+        }
+        .status-ok {
+            background: #4ec9b0;
+            color: #1e1e1e;
+        }
+        .status-warning {
+            background: #ce9178;
+            color: #1e1e1e;
+        }
+        .status-error {
+            background: #f44747;
+            color: #fff;
+        }
+        .section {
+            background: #252526;
+            border: 1px solid #3e3e42;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+        .section-header {
+            background: #2d2d30;
+            padding: 15px;
+            border-bottom: 1px solid #3e3e42;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .section-title {
+            color: #dcdcaa;
+            font-weight: bold;
+        }
+        .section-content {
+            padding: 0;
+        }
+        .field-row {
+            display: flex;
+            padding: 12px 15px;
+            border-bottom: 1px solid #3e3e42;
+            align-items: center;
+        }
+        .field-row:last-child {
+            border-bottom: none;
+        }
+        .field-name {
+            width: 200px;
+            color: #9cdcfe;
+            flex-shrink: 0;
+            font-size: 13px;
+        }
+        .field-value {
+            flex: 1;
+            color: #d4d4d4;
+            font-size: 13px;
+            word-break: break-all;
+        }
+        .field-length {
+            width: 100px;
+            text-align: right;
+            color: #808080;
+            font-size: 12px;
+        }
+        .content-display {
+            background: #1e1e1e;
+            padding: 15px;
+            margin: 15px;
+            border-radius: 3px;
+            font-size: 12px;
+            line-height: 1.6;
+            white-space: pre-wrap;
+            word-break: break-word;
+            max-height: 400px;
+            overflow-y: auto;
+            border: 1px solid #3e3e42;
+        }
+        .content-display::-webkit-scrollbar {
+            width: 10px;
+        }
+        .content-display::-webkit-scrollbar-track {
+            background: #1e1e1e;
+        }
+        .content-display::-webkit-scrollbar-thumb {
+            background: #424242;
+            border-radius: 5px;
+        }
+        .badge {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 3px;
+            font-size: 11px;
+            font-weight: bold;
+            margin-left: 10px;
+        }
+        .badge-ok {
+            background: #4ec9b0;
+            color: #1e1e1e;
+        }
+        .badge-warning {
+            background: #ce9178;
+            color: #1e1e1e;
+        }
+        .badge-error {
+            background: #f44747;
+            color: #fff;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #3e3e42;
+            font-size: 13px;
+        }
+        th {
+            background: #2d2d30;
+            color: #9cdcfe;
+            font-weight: bold;
+        }
+        tr:hover {
+            background: #2d2d30;
+        }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        .stat-card {
+            background: #1e1e1e;
+            border: 1px solid #3e3e42;
+            border-radius: 5px;
+            padding: 15px;
+            text-align: center;
+        }
+        .stat-value {
+            font-size: 28px;
+            font-weight: bold;
+            color: #4ec9b0;
+        }
+        .stat-label {
+            color: #808080;
+            font-size: 12px;
+            margin-top: 5px;
+        }
+        .alert {
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+        }
+        .alert-info {
+            background: #0e639c;
+            color: #fff;
+        }
+        pre {
+            background: #0d0d0d;
+            padding: 15px;
+            border-radius: 3px;
+            overflow-x: auto;
+            font-size: 12px;
+            line-height: 1.5;
+            border: 1px solid #3e3e42;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔍 真实数据侦测器</h1>
+            <p class="subtitle">读取并显示你浏览器中实际存储的项目数据（纯读取，不做任何修改）</p>
+            <div style="margin-top: 15px;">
+                <button class="btn" onclick="detectData()">🔄 重新侦测数据</button>
+                <button class="btn btn-secondary" onclick="exportData()">💾 导出数据</button>
+                <button class="btn btn-secondary" onclick="showRawJson()">📋 显示原始JSON</button>
+            </div>
+        </div>
+
+        <div id="status"></div>
+        <div id="stats"></div>
+        <div id="content"></div>
+        <div id="raw" style="display:none;"></div>
+    </div>
+
+    <script>
+        console.log('='.repeat(60));
+        console.log('🔍 真实数据侦测器启动');
+        console.log('时间:', new Date().toLocaleString());
+        console.log('='.repeat(60));
+
+        function detectData() {
+            console.log('\n[步骤1] 开始侦测 localStorage...');
+
+            const contentDiv = document.getElementById('content');
+            const statusDiv = document.getElementById('status');
+            const statsDiv = document.getElementById('stats');
+
+            contentDiv.innerHTML = '';
+            statsDiv.innerHTML = '';
+
+            // 读取项目数据
+            const projectDataJson = localStorage.getItem('smartcity_projectData');
+
+            console.log('[步骤2] 检查 smartcity_projectData...');
+            console.log('  存在:', !!projectDataJson);
+
+            if (!projectDataJson) {
+                console.error('  ❌ 未找到项目数据');
+                statusDiv.innerHTML = '<div class="status status-error">❌ 未找到项目数据 (smartcity_projectData)</div>';
+                contentDiv.innerHTML = `
+                    <div class="section">
+                        <div class="section-header">
+                            <span class="section-title">可能的原因</span>
+                        </div>
+                        <div class="section-content">
+                            <div class="content-display">
+❌ 你还没有在主页面填写并保存项目信息
+
+请按以下步骤操作：
+
+1. 打开主页面
+   http://localhost:8000/index.html
+   或
+   http://localhost:4000/index.html
+
+2. 填写项目基本信息
+   - 项目名称
+   - 场景类型
+   - 其他信息...
+
+3. 点击"保存"按钮
+
+4. 运行相关阶段
+   - 资料收集（如果有文档）
+   - 需求分析
+
+5. 回到本页面刷新查看
+
+当前状态：
+  ○ 没有项目名称
+  ○ 没有场景类型
+  ○ 没有文档分析
+  ○ 没有需求分析
+  ○ 没有网络搜索结果
+                            </div>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+
+            console.log('[步骤3] 解析 JSON...');
+            let projectData;
+            try {
+                projectData = JSON.parse(projectDataJson);
+                console.log('  ✓ JSON 解析成功');
+                console.log('  数据键:', Object.keys(projectData));
+            } catch (e) {
+                console.error('  ❌ JSON 解析失败:', e);
+                statusDiv.innerHTML = '<div class="status status-error">❌ JSON 解析失败: ' + e.message + '</div>';
+                return;
+            }
+
+            // 统计数据
+            const mergedLen = (projectData.mergedAnalysisContent || '').length;
+            const reqLen = (projectData.requirementAnalysis || '').length;
+            const searchLen = (projectData.webSearchResults || '').length;
+            const totalLen = mergedLen + reqLen + searchLen;
+
+            console.log('[步骤4] 统计数据...');
+            console.log('  项目名称:', projectData.name || '(未填写)');
+            console.log('  场景类型:', projectData.scenarioType || '(未选择)');
+            console.log('  文档分析:', mergedLen, '字符');
+            console.log('  需求分析:', reqLen, '字符');
+            console.log('  网络搜索:', searchLen, '字符');
+            console.log('  总计:', totalLen, '字符');
+
+            // 显示统计卡片
+            statsDiv.innerHTML = `
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-value">${mergedLen.toLocaleString()}</div>
+                        <div class="stat-label">文档分析 (字符)</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value">${reqLen.toLocaleString()}</div>
+                        <div class="stat-label">需求分析 (字符)</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value">${searchLen.toLocaleString()}</div>
+                        <div class="stat-label">网络搜索 (字符)</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value">${totalLen.toLocaleString()}</div>
+                        <div class="stat-label">总字符数</div>
+                    </div>
+                </div>
+            `;
+
+            // 状态评估
+            let statusHtml = '';
+            let statusClass = 'status-ok';
+            let statusText = '✅ 数据充足';
+
+            if (totalLen === 0) {
+                statusClass = 'status-error';
+                statusText = '❌ 数据为空';
+            } else if (totalLen < 1000) {
+                statusClass = 'status-error';
+                statusText = '❌ 数据严重不足';
+            } else if (totalLen < 3000) {
+                statusClass = 'status-warning';
+                statusText = '⚠️ 数据偏少';
+            } else if (totalLen < 8000) {
+                statusClass = 'status-warning';
+                statusText = '⚠️ 数据一般';
+            }
+
+            statusDiv.innerHTML = `<div class="status ${statusClass}">${statusText}</div>`;
+
+            // 显示详细内容
+            let html = '';
+
+            // 基本字段
+            html += `
+                <div class="section">
+                    <div class="section-header">
+                        <span class="section-title">📋 基本项目信息</span>
+                    </div>
+                    <div class="section-content">
+                        <table>
+                            <tr>
+                                <th width="200">字段</th>
+                                <th width="100">状态</th>
+                                <th>值</th>
+                            </tr>
+            `;
+
+            const basicFields = [
+                { key: 'name', label: '项目名称' },
+                { key: 'scenarioType', label: '场景类型' },
+                { key: 'budget', label: '预算' },
+                { key: 'location', label: '地理位置' },
+                { key: 'timeline', label: '项目周期' },
+                { key: 'stakeholders', label: '利益相关者' },
+                { key: 'solutionStrategy', label: '方案策略' }
+            ];
+
+            basicFields.forEach(field => {
+                const value = projectData[field.key] || '';
+                const hasValue = value.length > 0;
+                const badge = hasValue
+                    ? '<span class="badge badge-ok">✓</span>'
+                    : '<span class="badge badge-error">✗</span>';
+                const displayValue = hasValue ? value : '(未填写)';
+
+                html += `
+                    <tr>
+                        <td style="color: #9cdcfe;">${field.label}</td>
+                        <td>${badge}</td>
+                        <td style="color: ${hasValue ? '#4ec9b0' : '#ce9178'};">${displayValue}</td>
+                    </tr>
+                `;
+            });
+
+            html += `
+                        </table>
+                    </div>
+                </div>
+            `;
+
+            // 文档分析
+            html += `
+                <div class="section">
+                    <div class="section-header">
+                        <span class="section-title">📄 文档分析内容 (mergedAnalysisContent)</span>
+                        <span style="color: #808080; font-size: 12px;">${mergedLen.toLocaleString()} 字符</span>
+                    </div>
+                    <div class="section-content">
+            `;
+
+            if (mergedLen > 0) {
+                html += `<div class="content-display">${projectData.mergedAnalysisContent}</div>`;
+            } else {
+                html += `<div class="content-display" style="color: #ce9178;">(无数据 - 请先运行"资料收集"阶段)</div>`;
+            }
+
+            html += `
+                    </div>
+                </div>
+            `;
+
+            // 需求分析
+            html += `
+                <div class="section">
+                    <div class="section-header">
+                        <span class="section-title">📊 需求分析结果 (requirementAnalysis)</span>
+                        <span style="color: #808080; font-size: 12px;">${reqLen.toLocaleString()} 字符</span>
+                    </div>
+                    <div class="section-content">
+            `;
+
+            if (reqLen > 0) {
+                html += `<div class="content-display">${projectData.requirementAnalysis}</div>`;
+            } else {
+                html += `<div class="content-display" style="color: #ce9178;">(无数据 - 请先运行"需求分析"阶段)</div>`;
+            }
+
+            html += `
+                    </div>
+                </div>
+            `;
+
+            // 网络搜索
+            html += `
+                <div class="section">
+                    <div class="section-header">
+                        <span class="section-title">🌐 网络搜索结果 (webSearchResults)</span>
+                        <span style="color: #808080; font-size: 12px;">${searchLen.toLocaleString()} 字符</span>
+                    </div>
+                    <div class="section-content">
+            `;
+
+            if (searchLen > 0) {
+                html += `<div class="content-display">${projectData.webSearchResults}</div>`;
+            } else {
+                html += `<div class="content-display" style="color: #ce9178;">(无数据 - 请先运行"需求分析"阶段，会自动进行网络搜索)</div>`;
+            }
+
+            html += `
+                    </div>
+                </div>
+            `;
+
+            contentDiv.innerHTML = html;
+
+            console.log('[步骤5] 侦测完成');
+            console.log('='.repeat(60));
+        }
+
+        function exportData() {
+            const projectDataJson = localStorage.getItem('smartcity_projectData');
+            if (!projectDataJson) {
+                alert('❌ 没有数据可导出');
+                return;
+            }
+
+            const blob = new Blob([projectDataJson], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = '真实项目数据_' + new Date().toISOString().slice(0,10) + '.json';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            console.log('✅ 数据已导出');
+        }
+
+        function showRawJson() {
+            const projectDataJson = localStorage.getItem('smartcity_projectData');
+            if (!projectDataJson) {
+                alert('❌ 没有数据');
+                return;
+            }
+
+            try {
+                const projectData = JSON.parse(projectDataJson);
+                const apiProvider = localStorage.getItem('api_provider') || 'glm';
+                const apiKey = localStorage.getItem('api_key') || '';
+                const baseUrl = localStorage.getItem('api_base_url') || 'https://open.bigmodel.cn/api/paas/v4';
+                const model = localStorage.getItem('api_model') || 'glm-4-plus';
+
+                const fullData = {
+                    name: projectData.name || '',
+                    scenarioType: projectData.scenarioType || '',
+                    budget: projectData.budget || '',
+                    location: projectData.location || '',
+                    timeline: projectData.timeline || '',
+                    stakeholders: projectData.stakeholders || '',
+                    solutionStrategy: projectData.solutionStrategy || '',
+                    mergedAnalysisContent: projectData.mergedAnalysisContent || '',
+                    requirementAnalysis: projectData.requirementAnalysis || '',
+                    webSearchResults: projectData.webSearchResults || '',
+                    apiProvider: apiProvider,
+                    apiKey: apiKey,
+                    baseUrl: baseUrl,
+                    model: model
+                };
+
+                const rawDiv = document.getElementById('raw');
+                rawDiv.style.display = 'block';
+                rawDiv.innerHTML = `
+                    <div class="section">
+                        <div class="section-header">
+                            <span class="section-title">📡 将发送给后台的完整 JSON</span>
+                        </div>
+                        <div class="section-content">
+                            <div style="padding: 15px;">
+                                <p style="color: #808080; margin-bottom: 10px;">这就是方案设计 Agent 会收到的完整数据：</p>
+                                <pre>${JSON.stringify(fullData, null, 2)}</pre>
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                rawDiv.scrollIntoView({ behavior: 'smooth' });
+            } catch (e) {
+                alert('❌ JSON 解析失败: ' + e.message);
+            }
+        }
+
+        // 页面加载时自动侦测
+        window.onload = function() {
+            console.log('✅ 页面已加载，开始自动侦测...\n');
+            detectData();
+        };
+
+        // 每30秒自动刷新
+        setInterval(function() {
+            console.log('\n[自动刷新] 重新侦测数据...');
+            detectData();
+        }, 30000);
+    </script>
+</body>
+</html>

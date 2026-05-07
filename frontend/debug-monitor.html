@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数据流实时监视器</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 10px;
+            font-size: 12px;
+        }
+
+        .monitor-container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .header {
+            background: #2d2d30;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 10px;
+            border: 1px solid #3e3e42;
+        }
+
+        .header h1 {
+            color: #4ec9b0;
+            font-size: 20px;
+            margin-bottom: 10px;
+        }
+
+        .status-bar {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .status-label {
+            color: #808080;
+        }
+
+        .status-value {
+            color: #4ec9b0;
+            font-weight: bold;
+        }
+
+        .status-value.changing {
+            background: #4ec9b0;
+            color: #1e1e1e;
+            padding: 2px 6px;
+            border-radius: 3px;
+            animation: flash 0.5s ease-in-out;
+        }
+
+        @keyframes flash {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .panel {
+            background: #252526;
+            border: 1px solid #3e3e42;
+            border-radius: 5px;
+            margin-bottom: 10px;
+            overflow: hidden;
+        }
+
+        .panel-header {
+            background: #2d2d30;
+            padding: 10px 15px;
+            border-bottom: 1px solid #3e3e42;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .panel-title {
+            color: #dcdcaa;
+            font-weight: bold;
+        }
+
+        .panel-content {
+            padding: 15px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .panel-content::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .panel-content::-webkit-scrollbar-track {
+            background: #1e1e1e;
+        }
+
+        .panel-content::-webkit-scrollbar-thumb {
+            background: #424242;
+            border-radius: 4px;
+        }
+
+        .field-row {
+            display: flex;
+            padding: 8px 0;
+            border-bottom: 1px solid #3e3e42;
+        }
+
+        .field-row:last-child {
+            border-bottom: none;
+        }
+
+        .field-name {
+            width: 200px;
+            color: #9cdcfe;
+            flex-shrink: 0;
+        }
+
+        .field-value {
+            flex: 1;
+            color: #d4d4d4;
+            word-break: break-all;
+        }
+
+        .field-value.changed {
+            background: #4ec9b0;
+            color: #1e1e1e;
+            padding: 2px 6px;
+            border-radius: 3px;
+        }
+
+        .field-value.has-data {
+            color: #4ec9b0;
+        }
+
+        .field-value.empty {
+            color: #ce9178;
+            font-style: italic;
+        }
+
+        .preview-text {
+            background: #1e1e1e;
+            padding: 10px;
+            border-radius: 3px;
+            margin-top: 5px;
+            max-height: 100px;
+            overflow-y: auto;
+            font-size: 11px;
+            line-height: 1.4;
+        }
+
+        .action-log {
+            font-size: 11px;
+        }
+
+        .log-entry {
+            padding: 5px 0;
+            border-bottom: 1px solid #3e3e42;
+            display: flex;
+            gap: 10px;
+        }
+
+        .log-time {
+            color: #808080;
+            flex-shrink: 0;
+        }
+
+        .log-action {
+            color: #dcdcaa;
+            flex-shrink: 0;
+        }
+
+        .log-detail {
+            color: #d4d4d4;
+            flex: 1;
+        }
+
+        .log-entry.highlight {
+            background: #264f78;
+            margin: 0 -15px;
+            padding: 5px 15px;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 3px;
+            font-size: 10px;
+            font-weight: bold;
+        }
+
+        .badge-success {
+            background: #4ec9b0;
+            color: #1e1e1e;
+        }
+
+        .badge-warning {
+            background: #ce9178;
+            color: #1e1e1e;
+        }
+
+        .badge-error {
+            background: #f44747;
+            color: #fff;
+        }
+
+        .badge-info {
+            background: #569cd6;
+            color: #fff;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        button {
+            background: #0e639c;
+            color: #fff;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        button:hover {
+            background: #1177bb;
+        }
+
+        button.secondary {
+            background: #3e3e42;
+        }
+
+        button.secondary:hover {
+            background: #4e4e52;
+        }
+
+        .two-column {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        @media (max-width: 1000px) {
+            .two-column {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* 标签页样式 */
+        .tabs-container {
+            background: #252526;
+            border: 1px solid #3e3e42;
+            border-radius: 5px;
+            margin-bottom: 10px;
+            overflow: hidden;
+        }
+
+        .tabs-header {
+            display: flex;
+            background: #2d2d30;
+            border-bottom: 1px solid #3e3e42;
+        }
+
+        .tab-button {
+            background: transparent;
+            color: #808080;
+            border: none;
+            padding: 12px 20px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: bold;
+            transition: all 0.3s;
+            border-right: 1px solid #3e3e42;
+        }
+
+        .tab-button:hover {
+            background: #3e3e42;
+            color: #d4d4d4;
+        }
+
+        .tab-button.active {
+            background: #252526;
+            color: #4ec9b0;
+            border-bottom: 2px solid #4ec9b0;
+        }
+
+        .tab-content {
+            display: none;
+            padding: 0;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .tab-iframe {
+            width: 100%;
+            height: 1200px;
+            border: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="monitor-container">
+        <div class="header">
+            <h1>🔍 数据流实时监视器</h1>
+            <div class="status-bar">
+                <div class="status-item">
+                    <span class="status-label">状态:</span>
+                    <span class="status-value" id="status">等待中...</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">当前阶段:</span>
+                    <span class="status-value" id="currentStage">-</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">API Provider:</span>
+                    <span class="status-value" id="apiProvider">-</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">Model:</span>
+                    <span class="status-value" id="apiModel">-</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">更新次数:</span>
+                    <span class="status-value" id="updateCount">0</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <button onclick="startMonitoring()">▶ 开始监视</button>
+            <button class="secondary" onclick="stopMonitoring()">⏸ 停止监视</button>
+            <button class="secondary" onclick="clearLogs()">🗑 清空日志</button>
+            <button class="secondary" onclick="exportData()">💾 导出快照</button>
+        </div>
+
+        <!-- 标签页容器 -->
+        <div class="tabs-container">
+            <div class="tabs-header">
+                <button class="tab-button active" onclick="switchTab('main')">📊 数据流监视</button>
+                <button class="tab-button" onclick="switchTab('solution')">🎨 方案设计监控</button>
+            </div>
+
+            <!-- 主监视器标签页 -->
+            <div id="tab-main" class="tab-content active">
+                <div class="two-column">
+            <div>
+                <div class="panel">
+                    <div class="panel-header">
+                        <span class="panel-title">📋 projectData 基本字段</span>
+                    </div>
+                    <div class="panel-content" id="basicFields">
+                        <div style="padding: 20px; text-align: center; color: #808080;">
+                            等待数据...
+                        </div>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-header">
+                        <span class="panel-title">📄 内容字段长度</span>
+                    </div>
+                    <div class="panel-content" id="contentFields">
+                        <div style="padding: 20px; text-align: center; color: #808080;">
+                            等待数据...
+                        </div>
+                    </div>
+                </div>
+
+                <div class="panel" style="grid-column: 1 / -1;">
+                    <div class="panel-header">
+                        <span class="panel-title">🚀 发送给后端的数据 (方案设计)</span>
+                        <span id="backendDataStatus" class="badge badge-warning">未发送</span>
+                    </div>
+                    <div class="panel-content" id="backendDataDisplay" style="max-height: 400px; overflow-y: auto;">
+                        <div style="padding: 20px; text-align: center; color: #808080;">
+                            等待方案设计阶段开始...
+                        </div>
+                    </div>
+                </div>
+
+                <div class="panel" style="grid-column: 1 / -1;">
+                    <div class="panel-header">
+                        <span class="panel-title">📤 后端返回的数据 (方案设计结果)</span>
+                        <span id="backendResponseStatus" class="badge badge-warning">未生成</span>
+                    </div>
+                    <div class="panel-content" id="backendResponseDisplay" style="max-height: 400px; overflow-y: auto;">
+                        <div style="padding: 20px; text-align: center; color: #808080;">
+                            等待后端生成方案设计...
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <div class="panel">
+                    <div class="panel-header">
+                        <span class="panel-title">📝 mergedAnalysisContent 预览</span>
+                    </div>
+                    <div class="panel-content" id="mergedPreview">
+                        <div style="padding: 20px; text-align: center; color: #808080;">
+                            等待数据...
+                        </div>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-header">
+                        <span class="panel-title">📊 requirementAnalysis 预览</span>
+                    </div>
+                    <div class="panel-content" id="requirementPreview">
+                        <div style="padding: 20px; text-align: center; color: #808080;">
+                            等待数据...
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="panel">
+            <div class="panel-header">
+                <span class="panel-title">🕐 动作日志</span>
+                <span id="logCount" class="badge badge-warning">0 条</span>
+            </div>
+            <div class="panel-content action-log" id="actionLog">
+                <div style="padding: 20px; text-align: center; color: #808080;">
+                    等待动作...
+                </div>
+            </div>
+        </div>
+        </div>
+        <!-- 主监视器标签页结束 -->
+
+        <!-- 方案设计监控标签页 -->
+        <div id="tab-solution" class="tab-content">
+            <iframe src="realtime-solution-monitor.html" class="tab-iframe"></iframe>
+        </div>
+
+        </div>
+        <!-- 标签页容器结束 -->
+    </div>
+
+    <script>
+        let monitoring = false;
+        let updateCount = 0;
+        let previousData = {};
+        let logEntries = [];
+        let monitorInterval = null;
+
+        // 标签页切换
+        function switchTab(tabName) {
+            // 隐藏所有标签页
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            // 移除所有按钮的激活状态
+            document.querySelectorAll('.tab-button').forEach(btn => {
+                btn.classList.remove('active');
+            });
+
+            // 显示选中的标签页
+            document.getElementById('tab-' + tabName).classList.add('active');
+
+            // 激活对应的按钮
+            event.target.classList.add('active');
+
+            console.log('🔄 切换到标签页:', tabName);
+        }
+
+        // 从 localStorage 读取数据（更可靠的方法）
+        function getProjectDataFromStorage() {
+            try {
+                const dataJson = localStorage.getItem('smartcity_projectData');
+                if (dataJson) {
+                    return JSON.parse(dataJson);
+                }
+            } catch (e) {
+                console.error('读取projectData失败:', e);
+            }
+            return {};
+        }
+
+        // 从 localStorage 读取配置
+        function getLocalStorageData() {
+            return {
+                apiProvider: localStorage.getItem('api_provider'),
+                apiKey: localStorage.getItem('api_key'),
+                apiBaseUrl: localStorage.getItem('api_base_url'),
+                apiModel: localStorage.getItem('api_model'),
+                currentStage: localStorage.getItem('smartcity_currentStage')
+            };
+        }
+
+        // 格式化时间戳
+        function formatTime(date) {
+            return date.toLocaleTimeString('zh-CN', { hour12: false }) + '.' +
+                   String(date.getMilliseconds()).padStart(3, '0');
+        }
+
+        // 检测字段变化
+        function detectChanges(current, previous) {
+            const changes = [];
+            for (const key in current) {
+                if (previous[key] !== current[key]) {
+                    changes.push({
+                        field: key,
+                        oldValue: previous[key],
+                        newValue: current[key]
+                    });
+                }
+            }
+            return changes;
+        }
+
+        // 高亮显示变化的元素
+        function highlightChange(elementId) {
+            const element = document.getElementById(elementId);
+            if (element) {
+                element.classList.add('changed');
+                setTimeout(() => element.classList.remove('changed'), 2000);
+            }
+        }
+
+        // 更新基本字段显示
+        function updateBasicFields(projectData) {
+            const fields = [
+                { name: 'name', label: '项目名称' },
+                { name: 'scenarioType', label: '场景类型' },
+                { name: 'budget', label: '预算' },
+                { name: 'location', label: '地理位置' },
+                { name: 'timeline', label: '项目周期' },
+                { name: 'stakeholders', label: '干系人' },
+                { name: 'solutionStrategy', label: '方案策略' }
+            ];
+
+            let html = '';
+            fields.forEach(field => {
+                const value = projectData[field.name] || '';
+                const changed = previousData[field.name] !== value;
+
+                let valueClass = 'field-value';
+                let valueText = '';
+
+                if (value) {
+                    valueClass = changed ? 'field-value changed' : 'field-value has-data';
+                    valueText = value;
+                } else {
+                    valueClass = 'field-value empty';
+                    valueText = '(未填写)';
+                }
+
+                html += `
+                    <div class="field-row">
+                        <div class="field-name">${field.label}:</div>
+                        <div class="${valueClass}">${valueText}</div>
+                    </div>
+                `;
+            });
+
+            document.getElementById('basicFields').innerHTML = html || '<div style="padding: 20px; text-align: center; color: #808080;">无数据</div>';
+        }
+
+        // 更新内容字段显示
+        function updateContentFields(projectData) {
+            const fields = [
+                { name: 'mergedAnalysisContent', label: '文档分析内容', hint: '来自资料收集阶段的文档分析' },
+                { name: 'requirementAnalysis', label: '需求分析结果', hint: '来自需求分析阶段' },
+                { name: 'projectUnderstandingReports', label: '项目理解报告', hint: '来自需求分析阶段' },
+                { name: 'solutionDesign', label: '方案设计', hint: '来自方案设计阶段' },
+                { name: 'webSearchResults', label: '网络搜索结果', hint: '来自资料收集阶段的搜索' }
+            ];
+
+            let html = '';
+            fields.forEach(field => {
+                const value = projectData[field.name] || '';
+                const length = value.length;
+                const changed = previousData[field.name + '_length'] !== length;
+
+                // 状态样式
+                let statusClass = 'field-value';
+                let statusText = '';
+
+                if (length === 0) {
+                    statusClass = 'field-value empty';
+                    statusText = `<span class="empty">📭 未生成${field.hint ? ' - ' + field.hint : ''}</span>`;
+                } else {
+                    statusClass = 'field-value ' + (changed ? 'changed' : 'has-data');
+                    statusText = `<span class="badge badge-success">✅ ${length.toLocaleString()} 字符</span>`;
+                }
+
+                html += `
+                    <div class="field-row">
+                        <div class="field-name">${field.label}:</div>
+                        <div class="${statusClass}">
+                            ${statusText}
+                        </div>
+                    </div>
+                `;
+            });
+
+            document.getElementById('contentFields').innerHTML = html || '<div style="padding: 20px; text-align: center; color: #808080;">无数据</div>';
+        }
+
+        // 更新预览
+        function updatePreviews(projectData) {
+            const mergedPreview = document.getElementById('mergedPreview');
+            const requirementPreview = document.getElementById('requirementPreview');
+
+            const merged = projectData.mergedAnalysisContent || '';
+            const requirement = projectData.requirementAnalysis || '';
+
+            // mergedAnalysisContent 预览
+            if (merged) {
+                mergedPreview.innerHTML = `
+                    <div style="padding: 10px; background: #1e1e1e; border-radius: 3px;">
+                        <div style="color: #4ec9b0; font-weight: bold; margin-bottom: 5px;">✅ 文档分析内容 (${merged.length.toLocaleString()} 字符)</div>
+                        <div class="preview-text">${merged.substring(0, 500)}${merged.length > 500 ? '...' : ''}</div>
+                    </div>
+                `;
+            } else {
+                mergedPreview.innerHTML = `
+                    <div style="padding: 20px; text-align: center; color: #ce9178;">
+                        📭 未上传文档
+                        <div style="font-size: 11px; margin-top: 10px; color: #808080;">
+                            说明：文档分析内容来自"资料收集"阶段。<br>
+                            如需生成此内容，请先返回"资料收集"阶段上传PDF/Word文档。
+                        </div>
+                    </div>
+                `;
+            }
+
+            // requirementAnalysis 预览
+            if (requirement) {
+                requirementPreview.innerHTML = `
+                    <div style="padding: 10px; background: #1e1e1e; border-radius: 3px;">
+                        <div style="color: #4ec9b0; font-weight: bold; margin-bottom: 5px;">✅ 需求分析结果 (${requirement.length.toLocaleString()} 字符)</div>
+                        <div class="preview-text">${requirement.substring(0, 500)}${requirement.length > 500 ? '...' : ''}</div>
+                    </div>
+                `;
+            } else {
+                requirementPreview.innerHTML = `
+                    <div style="padding: 20px; text-align: center; color: #ce9178;">
+                        📭 未生成需求分析
+                        <div style="font-size: 11px; margin-top: 10px; color: #808080;">
+                            说明：需求分析结果来自"需求分析"阶段。<br>
+                            请先完成需求分析阶段。
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        // 更新后端数据显示
+        function updateBackendDataDisplay() {
+            try {
+                const dataJson = localStorage.getItem('smartcity_backend_request_data');
+                const statusBadge = document.getElementById('backendDataStatus');
+                const displayDiv = document.getElementById('backendDataDisplay');
+
+                if (!dataJson) {
+                    statusBadge.className = 'badge badge-warning';
+                    statusBadge.textContent = '未发送';
+                    displayDiv.innerHTML = `
+                        <div style="padding: 20px; text-align: center; color: #808080;">
+                            等待方案设计阶段开始...
+                        </div>
+                    `;
+                    return;
+                }
+
+                const data = JSON.parse(dataJson);
+                const timestamp = new Date(data.timestamp).toLocaleString('zh-CN');
+
+                statusBadge.className = 'badge badge-success';
+                statusBadge.textContent = '✅ 已发送 ' + timestamp;
+
+                displayDiv.innerHTML = `
+                    <div style="font-family: 'Consolas', 'Monaco', monospace; font-size: 12px; line-height: 1.6;">
+                        <div style="background: #2d2d30; padding: 15px; border-radius: 5px; margin-bottom: 10px;">
+                            <div style="color: #4ec9b0; font-weight: bold; margin-bottom: 10px;">📡 API 配置</div>
+                            <div style="color: #ce9178;">  Provider: <span style="color: #dcdcaa;">${data.apiConfig.provider}</span></div>
+                            <div style="color: #ce9178;">  Base URL: <span style="color: #dcdcaa;">${data.apiConfig.baseUrl}</span></div>
+                            <div style="color: #ce9178;">  Model: <span style="color: #dcdcaa;">${data.apiConfig.model}</span></div>
+                        </div>
+
+                        <div style="background: #2d2d30; padding: 15px; border-radius: 5px; margin-bottom: 10px;">
+                            <div style="color: #4ec9b0; font-weight: bold; margin-bottom: 10px;">📋 项目信息</div>
+                            <div style="color: #ce9178;">  项目名称: <span style="color: #dcdcaa;">${data.projectInfo.name || '(未填写)'}</span></div>
+                            <div style="color: #ce9178;">  场景类型: <span style="color: #dcdcaa;">${data.projectInfo.scenarioType || '(未填写)'}</span></div>
+                            <div style="color: #ce9178;">  预算: <span style="color: #dcdcaa;">${data.projectInfo.budget || '(未填写)'}</span></div>
+                            <div style="color: #ce9178;">  时间周期: <span style="color: #dcdcaa;">${data.projectInfo.timeline || '(未填写)'}</span></div>
+                            <div style="color: #ce9178;">  利益相关者: <span style="color: #dcdcaa;">${data.projectInfo.stakeholders || '(未填写)'}</span></div>
+                            ${data.projectInfo.solutionStrategy ? `<div style="color: #ce9178;">  方案策略: <span style="color: #dcdcaa;">${data.projectInfo.solutionStrategy.substring(0, 100)}${data.projectInfo.solutionStrategy.length > 100 ? '...' : ''}</span></div>` : ''}
+                        </div>
+
+                        <div style="background: #2d2d30; padding: 15px; border-radius: 5px; margin-bottom: 10px;">
+                            <div style="color: #4ec9b0; font-weight: bold; margin-bottom: 10px;">📊 内容长度</div>
+                            <div style="color: #ce9178;">  mergedAnalysisContent: <span style="color: #b5cea8; font-weight: bold;">${data.contentSizes.mergedAnalysisContent.toLocaleString()} 字符</span></div>
+                            <div style="color: #ce9178;">  requirementAnalysis: <span style="color: #b5cea8; font-weight: bold;">${data.contentSizes.requirementAnalysis.toLocaleString()} 字符</span></div>
+                            <div style="color: #ce9178;">  webSearchResults: <span style="color: #b5cea8; font-weight: bold;">${data.contentSizes.webSearchResults.toLocaleString()} 字符</span></div>
+                        </div>
+
+                        ${data.contentPreviews.mergedAnalysisContent ? `
+                        <div style="background: #2d2d30; padding: 15px; border-radius: 5px; margin-bottom: 10px;">
+                            <div style="color: #4ec9b0; font-weight: bold; margin-bottom: 10px;">📝 mergedAnalysisContent 预览 (前500字符)</div>
+                            <div style="color: #d4d4d4; white-space: pre-wrap; background: #1e1e1e; padding: 10px; border-radius: 3px;">${data.contentPreviews.mergedAnalysisContent}</div>
+                        </div>
+                        ` : ''}
+
+                        ${data.contentPreviews.requirementAnalysis ? `
+                        <div style="background: #2d2d30; padding: 15px; border-radius: 5px; margin-bottom: 10px;">
+                            <div style="color: #4ec9b0; font-weight: bold; margin-bottom: 10px;">📝 requirementAnalysis 预览 (前500字符)</div>
+                            <div style="color: #d4d4d4; white-space: pre-wrap; background: #1e1e1e; padding: 10px; border-radius: 3px;">${data.contentPreviews.requirementAnalysis}</div>
+                        </div>
+                        ` : ''}
+                    </div>
+                `;
+            } catch (e) {
+                console.error('更新后端数据显示失败:', e);
+            }
+        }
+
+        // 更新后端响应数据显示
+        function updateBackendResponseDisplay() {
+            try {
+                const dataJson = localStorage.getItem('smartcity_backend_response_data');
+                const statusBadge = document.getElementById('backendResponseStatus');
+                const displayDiv = document.getElementById('backendResponseDisplay');
+
+                if (!dataJson) {
+                    statusBadge.className = 'badge badge-warning';
+                    statusBadge.textContent = '未生成';
+                    displayDiv.innerHTML = `
+                        <div style="padding: 20px; text-align: center; color: #808080;">
+                            等待后端生成方案设计...
+                        </div>
+                    `;
+                    return;
+                }
+
+                const data = JSON.parse(dataJson);
+                const timestamp = new Date(data.timestamp).toLocaleString('zh-CN');
+
+                statusBadge.className = 'badge badge-success';
+                statusBadge.textContent = '✅ 已生成 ' + data.solutionDesignLength.toLocaleString() + ' 字符';
+
+                displayDiv.innerHTML = `
+                    <div style="font-family: 'Consolas', 'Monaco', monospace; font-size: 12px; line-height: 1.6;">
+                        <div style="background: #2d2d30; padding: 15px; border-radius: 5px; margin-bottom: 10px;">
+                            <div style="color: #4ec9b0; font-weight: bold; margin-bottom: 10px;">✅ 生成成功</div>
+                            <div style="color: #ce9178;">  时间: <span style="color: #dcdcaa;">${timestamp}</span></div>
+                            <div style="color: #ce9178;">  状态: <span style="color: #4ec9b0;">${data.success ? '成功' : '失败'}</span></div>
+                            <div style="color: #ce9178;">  方案设计长度: <span style="color: #b5cea8; font-weight: bold;">${data.solutionDesignLength.toLocaleString()} 字符</span></div>
+                        </div>
+
+                        ${data.solutionDesignPreview ? `
+                        <div style="background: #2d2d30; padding: 15px; border-radius: 5px; margin-bottom: 10px;">
+                            <div style="color: #4ec9b0; font-weight: bold; margin-bottom: 10px;">📝 方案设计预览 (前1000字符)</div>
+                            <div style="color: #d4d4d4; white-space: pre-wrap; background: #1e1e1e; padding: 10px; border-radius: 3px; max-height: 300px; overflow-y: auto;">${data.solutionDesignPreview}${data.solutionDesignLength > 1000 ? '\n\n... (省略剩余 ' + (data.solutionDesignLength - 1000).toLocaleString() + ' 字符)' : ''}</div>
+                        </div>
+                        ` : ''}
+
+                        <div style="background: #0e639c; padding: 15px; border-radius: 5px; margin-bottom: 10px;">
+                            <div style="color: #fff; font-weight: bold; margin-bottom: 10px;">💡 提示</div>
+                            <div style="color: #fff;">完整的方案设计已保存到 localStorage (smartcity_solution_design)</div>
+                            <div style="color: #fff; margin-top: 5px;">你可以在主页面查看完整内容，或导出为文件</div>
+                        </div>
+                    </div>
+                `;
+            } catch (e) {
+                console.error('更新后端响应数据显示失败:', e);
+            }
+        }
+
+        // 添加日志
+        function addLog(action, detail, highlight = false) {
+            const time = formatTime(new Date());
+            logEntries.unshift({ time, action, detail, highlight });
+
+            // 只保留最近100条
+            if (logEntries.length > 100) {
+                logEntries = logEntries.slice(0, 100);
+            }
+
+            renderLogs();
+        }
+
+        // 渲染日志
+        function renderLogs() {
+            const container = document.getElementById('actionLog');
+            const countBadge = document.getElementById('logCount');
+
+            if (logEntries.length === 0) {
+                container.innerHTML = '<div style="padding: 20px; text-align: center; color: #808080;">等待动作...</div>';
+                countBadge.textContent = '0 条';
+                return;
+            }
+
+            let html = '';
+            logEntries.forEach(entry => {
+                html += `
+                    <div class="log-entry ${entry.highlight ? 'highlight' : ''}">
+                        <span class="log-time">${entry.time}</span>
+                        <span class="log-action">${entry.action}</span>
+                        <span class="log-detail">${entry.detail}</span>
+                    </div>
+                `;
+            });
+
+            container.innerHTML = html;
+            countBadge.textContent = logEntries.length + ' 条';
+        }
+
+        // 主更新函数
+        function updateMonitor() {
+            if (!monitoring) return;
+
+            try {
+                // 从 localStorage 读取 projectData（更可靠）
+                const projectData = getProjectDataFromStorage();
+
+                // 获取 API 配置和阶段信息
+                const apiConfig = getLocalStorageData();
+                document.getElementById('apiProvider').textContent = apiConfig.apiProvider || '-';
+                document.getElementById('apiModel').textContent = apiConfig.apiModel || '-';
+                document.getElementById('currentStage').textContent = apiConfig.currentStage || '-';
+
+                // 检测变化
+                const changes = detectChanges(projectData, previousData);
+
+                // 记录变化
+                if (changes.length > 0 && updateCount > 0) {
+                    changes.forEach(change => {
+                        const oldValue = change.oldValue || '(空)';
+                        const newValue = change.newValue || '(空)';
+
+                        if (change.field.endsWith('Content') || change.field === 'solutionDesign') {
+                            // 内容字段变化
+                            addLog('📝 内容更新', `${change.field}: ${change.oldValue?._length || 0} → ${change.newValue?._length || 0} 字符`, true);
+                        } else if (change.field === 'currentStage') {
+                            // 阶段变化
+                            addLog('🔄 阶段切换', `${change.oldValue} → ${change.newValue}`, true);
+                        } else {
+                            // 其他字段变化
+                            addLog('✏️ 字段修改', `${change.field}: "${oldValue}" → "${newValue}"`);
+                        }
+                    });
+                }
+
+                // 保存长度信息用于变化检测
+                const currentDataWithLengths = {};
+                for (const key in projectData) {
+                    if (typeof projectData[key] === 'string') {
+                        currentDataWithLengths[key] = projectData[key];
+                        currentDataWithLengths[key + '_length'] = projectData[key].length;
+                    } else {
+                        currentDataWithLengths[key] = projectData[key];
+                    }
+                }
+
+                // 更新显示
+                updateBasicFields(projectData);
+                updateContentFields(projectData);
+                updatePreviews(projectData);
+                updateBackendDataDisplay();  // 更新后端数据显示
+                updateBackendResponseDisplay();  // 更新后端响应数据显示
+
+                previousData = currentDataWithLengths;
+                updateCount++;
+                document.getElementById('updateCount').textContent = updateCount;
+                document.getElementById('status').textContent = '监视中';
+                document.getElementById('status').classList.add('status-value');
+
+            } catch (error) {
+                console.error('监视器错误:', error);
+                document.getElementById('status').textContent = '错误: ' + error.message;
+            }
+        }
+
+        // 开始监视
+        function startMonitoring() {
+            if (monitoring) return;
+
+            // 检查是否在主窗口中
+            if (window.opener === null && window.parent === window) {
+                if (!confirm('监视器需要在主窗口打开后才能工作。\n\n请先打开主页面(http://localhost:4000)，然后从那里打开此监视器。\n\n要继续吗？')) {
+                    return;
+                }
+            }
+
+            monitoring = true;
+            updateCount = 0;
+            addLog('🚀 系统启动', '开始监视数据流', true);
+
+            // 初始更新
+            updateMonitor();
+
+            // 定时更新（每500ms）
+            monitorInterval = setInterval(updateMonitor, 500);
+
+            document.getElementById('status').textContent = '监视中';
+        }
+
+        // 停止监视
+        function stopMonitoring() {
+            monitoring = false;
+            if (monitorInterval) {
+                clearInterval(monitorInterval);
+                monitorInterval = null;
+            }
+            document.getElementById('status').textContent = '已停止';
+            addLog('⏸ 监视停止', '用户手动停止');
+        }
+
+        // 清空日志
+        function clearLogs() {
+            logEntries = [];
+            renderLogs();
+        }
+
+        // 导出数据
+        function exportData() {
+            const data = {
+                timestamp: new Date().toISOString(),
+                updateCount: updateCount,
+                currentData: previousData,
+                logs: logEntries,
+                apiConfig: getLocalStorageData()
+            };
+
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `data-monitor-${Date.now()}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+
+            addLog('💾 数据导出', `已导出 ${JSON.stringify(data).length} 字节`);
+        }
+
+        // 页面加载完成
+        window.onload = function() {
+            addLog('📖 监视器加载', '页面已就绪，点击"开始监视"按钮启动');
+
+            // 自动开始（如果从主窗口打开）
+            if (window.opener) {
+                setTimeout(startMonitoring, 1000);
+            }
+        };
+
+        // 页面关闭时清理
+        window.onbeforeunload = function() {
+            stopMonitoring();
+        };
+    </script>
+</body>
+</html>

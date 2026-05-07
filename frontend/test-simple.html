@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agent系统测试</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .status { padding: 10px; margin: 10px 0; border-radius: 4px; }
+        .success { background: #d4edda; color: #155724; }
+        .error { background: #f8d7da; color: #721c24; }
+        button { padding: 10px 20px; margin: 5px; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <h1>🔧 Agent系统测试页面</h1>
+
+    <div id="status">正在加载...</div>
+
+    <div id="app">
+        <h2>Vue应用已启动</h2>
+        <button onclick="testAgents()">测试Agent类</button>
+        <button onclick="initAgentSystem()">初始化Agent系统</button>
+    </div>
+
+    <!-- 加载所有Agent文件 -->
+    <script src="js/agents/DataChainLogger.js"></script>
+    <script src="js/agents/BaseAgent.js"></script>
+    <script src="js/agents/DataCollectionAgent.js"></script>
+    <script src="js/agents/RequirementAnalysisAgent.js"></script>
+    <script src="js/agents/SolutionDesignAgent.js"></script>
+    <script src="js/agents/OutlineGenerationAgent.js"></script>
+    <script src="js/agents/DetailWritingAgent.js"></script>
+    <script src="js/agents/PPTGenerationAgent.js"></script>
+    <script src="js/agents/AgentOrchestrator.js"></script>
+    <script src="js/agents/DataChainVisualization.js"></script>
+
+    <script>
+        // 更新状态
+        function updateStatus(message, isError = false) {
+            const statusDiv = document.getElementById('status');
+            statusDiv.innerHTML = message;
+            statusDiv.className = 'status ' + (isError ? 'error' : 'success');
+        }
+
+        // 测试Agent类
+        function testAgents() {
+            const agents = [
+                'BaseAgent', 'DataCollectionAgent', 'RequirementAnalysisAgent',
+                'SolutionDesignAgent', 'OutlineGenerationAgent', 'DetailWritingAgent',
+                'PPTGenerationAgent', 'AgentOrchestrator', 'DataChainLogger'
+            ];
+
+            let results = [];
+            agents.forEach(agent => {
+                const exists = typeof window[agent] !== 'undefined';
+                results.push(`${agent}: ${exists ? '✅' : '❌'}`);
+            });
+
+            updateStatus('<h3>Agent类测试结果：</h3>' + results.join('<br>'));
+        }
+
+        // 初始化Agent系统
+        function initAgentSystem() {
+            try {
+                // 创建window.AgentSystem
+                window.AgentSystem = {
+                    BaseAgent: BaseAgent,
+                    RequirementAnalysisAgent: RequirementAnalysisAgent,
+                    SolutionDesignAgent: SolutionDesignAgent,
+                    OutlineGenerationAgent: OutlineGenerationAgent,
+                    DetailWritingAgent: DetailWritingAgent,
+                    PPTGenerationAgent: PPTGenerationAgent,
+                    AgentOrchestrator: AgentOrchestrator,
+                    DataChainLogger: DataChainLogger,
+
+                    initializeAgentSystem: function(rootInstance) {
+                        console.log('🚀 初始化Agent系统...');
+                        const orchestrator = new AgentOrchestrator(rootInstance);
+                        orchestrator.initializeAgents();
+                        console.log('✅ Agent系统初始化完成');
+                        return orchestrator;
+                    }
+                };
+
+                updateStatus('<h3>✅ Agent系统已创建</h3><p>现在可以返回主页面使用Agent功能了</p>');
+                console.log('✅ window.AgentSystem 已创建');
+                console.log('📝 包含类:', Object.keys(window.AgentSystem));
+            } catch (e) {
+                updateStatus('<h3>❌ 错误: ' + e.message + '</h3><pre>' + e.stack + '</pre>', true);
+            }
+        }
+
+        // 页面加载完成
+        window.addEventListener('load', () => {
+            updateStatus('✅ 页面加载完成，Vue和Agent文件已加载');
+            console.log('✅ 测试页面已就绪');
+        });
+    </script>
+</body>
+</html>

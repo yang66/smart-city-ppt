@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agent调试</title>
+    <style>
+        body { font-family: monospace; padding: 20px; background: #f5f5f5; }
+        .log { padding: 5px; margin: 2px 0; background: white; border-left: 3px solid #ccc; }
+        .error { border-left-color: #f00; }
+        .success { border-left-color: #0f0; }
+        button { padding: 10px; margin: 5px; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <h1>🔍 Agent加载诊断</h1>
+    <div id="log"></div>
+
+    <script>
+        function log(msg, isError = false) {
+            const div = document.createElement('div');
+            div.className = 'log ' + (isError ? 'error' : 'success');
+            div.textContent = msg;
+            document.getElementById('log').appendChild(div);
+        }
+
+        log('1. 页面加载完成');
+
+        // 动态加载所有Agent脚本
+        const agentFiles = [
+            'js/agents/DataChainLogger.js',
+            'js/agents/BaseAgent.js',
+            'js/agents/DataCollectionAgent.js',
+            'js/agents/RequirementAnalysisAgent.js',
+            'js/agents/SolutionDesignAgent.js',
+            'js/agents/OutlineGenerationAgent.js',
+            'js/agents/DetailWritingAgent.js',
+            'js/agents/PPTGenerationAgent.js',
+            'js/agents/AgentOrchestrator.js',
+            'js/agents/DataChainVisualization.js'
+        ];
+
+        let loadedCount = 0;
+
+        agentFiles.forEach((file, index) => {
+            const script = document.createElement('script');
+            script.src = file + '?v=1';
+            script.onload = () => {
+                loadedCount++;
+                log(`✅ ${file} 加载成功 (${loadedCount}/${agentFiles.length})`);
+
+                if (loadedCount === agentFiles.length) {
+                    log('所有脚本已加载，检查类定义...');
+                    setTimeout(checkClasses, 100);
+                }
+            };
+            script.onerror = (e) => {
+                log(`❌ ${file} 加载失败: ${e}`, true);
+            };
+            document.head.appendChild(script);
+        });
+
+        function checkClasses() {
+            const classes = [
+                'BaseAgent', 'DataCollectionAgent', 'RequirementAnalysisAgent',
+                'SolutionDesignAgent', 'OutlineGenerationAgent', 'DetailWritingAgent',
+                'PPTGenerationAgent', 'AgentOrchestrator', 'DataChainLogger'
+            ];
+
+            classes.forEach(cls => {
+                const exists = typeof window[cls] !== 'undefined';
+                log(`${cls}: ${exists ? '✅ 已定义' : '❌ 未定义'}`);
+
+                if (exists) {
+                    log(`  typeof ${cls}: ${typeof window[cls]}`);
+                }
+            });
+
+            // 尝试手动创建BaseAgent测试
+            try {
+                log('尝试创建 BaseAgent 实例...');
+                const agent = new BaseAgent('测试', '测试Agent');
+                log(`✅ BaseAgent 实例创建成功: ${agent.name}`);
+            } catch (e) {
+                log(`❌ 创建BaseAgent实例失败: ${e.message}`, true);
+            }
+        }
+    </script>
+</body>
+</html>

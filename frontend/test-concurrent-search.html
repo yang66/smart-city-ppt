@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>测试并发搜索 - 百度API QPS=3</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 min-h-screen p-8">
+    <div class="max-w-4xl mx-auto">
+        <h1 class="text-3xl font-bold mb-6">测试并发搜索功能</h1>
+
+        <!-- 配置区域 -->
+        <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+            <h2 class="text-xl font-semibold mb-4">搜索API配置</h2>
+            <div class="grid grid-cols-1 gap-4">
+                <div>
+                    <label class="block text-sm font-medium mb-2">搜索提供商</label>
+                    <select id="provider" class="w-full border rounded p-2">
+                        <option value="none">未配置</option>
+                        <option value="baidu">百度搜索</option>
+                        <option value="bing">Bing搜索</option>
+                        <option value="google">Google搜索</option>
+                        <option value="wikipedia">维基百科</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-2">API Key</label>
+                    <input type="text" id="apiKey" class="w-full border rounded p-2" placeholder="输入API Key">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-2">API端点</label>
+                    <input type="text" id="endpoint" class="w-full border rounded p-2" placeholder="例如: http://localhost:3000/api/search">
+                </div>
+                <button onclick="saveConfig()" class="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600">
+                    保存配置
+                </button>
+            </div>
+        </div>
+
+        <!-- 测试区域 -->
+        <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+            <h2 class="text-xl font-semibold mb-4">并发搜索测试</h2>
+
+            <div class="mb-4">
+                <label class="block text-sm font-medium mb-2">场景类型</label>
+                <select id="scenarioType" class="w-full border rounded p-2">
+                    <option value="智慧园区">智慧园区</option>
+                    <option value="智慧城市">智慧城市</option>
+                    <option value="智慧社区">智慧社区</option>
+                </select>
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-sm font-medium mb-2">主题</label>
+                <select id="topic" class="w-full border rounded p-2">
+                    <option value="行业趋势">行业趋势</option>
+                    <option value="技术方案">技术方案</option>
+                    <option value="应用案例">应用案例</option>
+                </select>
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-sm font-medium mb-2">最大并发数</label>
+                <select id="maxConcurrent" class="w-full border rounded p-2">
+                    <option value="1">1（串行）</option>
+                    <option value="2">2</option>
+                    <option value="3" selected>3（推荐）</option>
+                    <option value="4">4（测试用）</option>
+                    <option value="5">5（测试用）</option>
+                </select>
+            </div>
+
+            <button onclick="runTest()" class="bg-green-500 text-white px-6 py-2 rounded hover:bg-green-600">
+                开始测试
+            </button>
+
+            <button onclick="clearLog()" class="bg-gray-500 text-white px-6 py-2 rounded hover:bg-gray-600 ml-2">
+                清空日志
+            </button>
+        </div>
+
+        <!-- 执行日志 -->
+        <div class="bg-white rounded-lg shadow-md p-6">
+            <h2 class="text-xl font-semibold mb-4">执行日志</h2>
+            <div id="log" class="bg-gray-900 text-green-400 p-4 rounded h-96 overflow-y-auto font-mono text-sm">
+                <div class="text-gray-400">等待测试...</div>
+            </div>
+        </div>
+
+        <!-- 结果统计 -->
+        <div class="bg-white rounded-lg shadow-md p-6 mt-6">
+            <h2 class="text-xl font-semibold mb-4">统计信息</h2>
+            <div id="stats" class="grid grid-cols-3 gap-4">
+                <div class="bg-blue-50 p-4 rounded">
+                    <div class="text-sm text-gray-600">总查询数</div>
+                    <div id="totalQueries" class="text-2xl font-bold text-blue-600">0</div>
+                </div>
+                <div class="bg-green-50 p-4 rounded">
+                    <div class="text-sm text-gray-600">成功数</div>
+                    <div id="successCount" class="text-2xl font-bold text-green-600">0</div>
+                </div>
+                <div class="bg-red-50 p-4 rounded">
+                    <div class="text-sm text-gray-600">失败数</div>
+                    <div id="failureCount" class="text-2xl font-bold text-red-600">0</div>
+                </div>
+            </div>
+            <div class="mt-4">
+                <div class="text-sm text-gray-600">总耗时</div>
+                <div id="totalTime" class="text-2xl font-bold text-purple-600">0 ms</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 加载SearchService -->
+    <script src="js/services/SearchService.js"></script>
+    <script>
+        let searchService;
+
+        // 初始化
+        function init() {
+            searchService = new SearchService();
+
+            // 从localStorage加载配置
+            const provider = localStorage.getItem('searchProvider') || 'none';
+            const apiKey = localStorage.getItem('searchApiKey') || '';
+            const endpoint = localStorage.getItem('searchEndpoint') || '';
+
+            document.getElementById('provider').value = provider;
+            document.getElementById('apiKey').value = apiKey;
+            document.getElementById('endpoint').value = endpoint;
+
+            log('✅ 系统已初始化');
+            log(`📊 当前配置: ${provider}`);
+        }
+
+        // 保存配置
+        function saveConfig() {
+            const provider = document.getElementById('provider').value;
+            const apiKey = document.getElementById('apiKey').value;
+            const endpoint = document.getElementById('endpoint').value;
+
+            searchService.configure(provider, apiKey, endpoint);
+            log(`✅ 配置已保存: ${provider}`);
+        }
+
+        // 运行测试
+        async function runTest() {
+            const scenarioType = document.getElementById('scenarioType').value;
+            const topic = document.getElementById('topic').value;
+            const maxConcurrent = parseInt(document.getElementById('maxConcurrent').value);
+
+            clearLog();
+            log(`🚀 开始测试并发搜索`);
+            log(`📋 场景: ${scenarioType}, 主题: ${topic}`);
+            log(`⚙️ 最大并发数: ${maxConcurrent}`);
+
+            // 修改SearchService的并发数
+            const originalConcurrentSearch = searchService._concurrentSearch;
+            searchService._concurrentSearch = function(queries, max) {
+                return originalConcurrentSearch.call(this, queries, maxConcurrent);
+            };
+
+            const startTime = Date.now();
+
+            try {
+                const results = await searchService.smartSearch(scenarioType, topic);
+                const endTime = Date.now();
+                const totalTime = endTime - startTime;
+
+                log(`\n✅ 测试完成!`);
+                log(`⏱️ 总耗时: ${totalTime}ms`);
+                log(`📊 找到 ${results.length} 条唯一结果`);
+
+                // 更新统计
+                updateStats(results.length, totalTime);
+
+            } catch (error) {
+                log(`\n❌ 测试失败: ${error.message}`);
+            }
+        }
+
+        // 更新统计信息
+        function updateStats(resultCount, totalTime) {
+            const queries = searchService.buildSearchQueries(
+                document.getElementById('scenarioType').value,
+                document.getElementById('topic').value,
+                '2025'
+            );
+
+            document.getElementById('totalQueries').textContent = queries.length;
+            document.getElementById('successCount').textContent = resultCount > 0 ? '成功' : '无';
+            document.getElementById('failureCount').textContent = resultCount === 0 ? '失败' : '-';
+            document.getElementById('totalTime').textContent = `${totalTime} ms`;
+        }
+
+        // 日志函数
+        function log(message) {
+            const logDiv = document.getElementById('log');
+            const time = new Date().toLocaleTimeString('zh-CN');
+            logDiv.innerHTML += `<div>[${time}] ${message}</div>`;
+            logDiv.scrollTop = logDiv.scrollHeight;
+        }
+
+        // 清空日志
+        function clearLog() {
+            document.getElementById('log').innerHTML = '';
+        }
+
+        // 页面加载时初始化
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>

@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>搜索功能测试</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 p-8">
+    <div class="max-w-4xl mx-auto">
+        <h1 class="text-3xl font-bold mb-6">🔍 搜索功能测试页面</h1>
+
+        <!-- 配置区域 -->
+        <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+            <h2 class="text-xl font-semibold mb-4">1. 配置检查</h2>
+            <div id="config-status" class="space-y-2">
+                <p class="text-gray-600">正在检查配置...</p>
+            </div>
+            <button onclick="clearAndReload()" class="mt-4 px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700">
+                🔄 清除缓存并重新加载
+            </button>
+        </div>
+
+        <!-- 测试区域 -->
+        <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+            <h2 class="text-xl font-semibold mb-4">2. 搜索测试</h2>
+            <div class="flex gap-2 mb-4">
+                <input type="text" id="searchQuery" value="智慧城市"
+                       class="flex-1 px-4 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                       placeholder="输入搜索关键词">
+                <input type="number" id="searchCount" value="3" min="1" max="10"
+                       class="w-20 px-4 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                       title="结果数量">
+                <button onclick="testSearch()" class="px-6 py-2 bg-green-600 text-white rounded hover:bg-green-700">
+                    🔍 搜索
+                </button>
+            </div>
+
+            <div class="flex gap-2 mb-4">
+                <button onclick="quickTest('smart')" class="px-4 py-2 bg-gray-200 rounded hover:bg-gray-300">
+                    测试英文 (smart)
+                </button>
+                <button onclick="quickTest('智慧城市')" class="px-4 py-2 bg-gray-200 rounded hover:bg-gray-300">
+                    测试中文 (智慧城市)
+                </button>
+                <button onclick="quickTest('AI')" class="px-4 py-2 bg-gray-200 rounded hover:bg-gray-300">
+                    测试简短 (AI)
+                </button>
+            </div>
+        </div>
+
+        <!-- 结果区域 -->
+        <div class="bg-white rounded-lg shadow-md p-6">
+            <h2 class="text-xl font-semibold mb-4">3. 搜索结果</h2>
+            <div id="test-results" class="space-y-4">
+                <p class="text-gray-500">点击"搜索"按钮开始测试...</p>
+            </div>
+        </div>
+
+        <!-- 日志区域 -->
+        <div class="bg-white rounded-lg shadow-md p-6 mt-6">
+            <h2 class="text-xl font-semibold mb-4">4. 详细日志</h2>
+            <pre id="log-output" class="bg-gray-900 text-green-400 p-4 rounded text-sm overflow-auto max-h-96"></pre>
+        </div>
+    </div>
+
+    <script>
+        const PROXY_ENDPOINT = 'http://localhost:3000/api/search';
+
+        // 日志函数
+        function log(message, type = 'info') {
+            const timestamp = new Date().toLocaleTimeString();
+            const colors = {
+                info: 'text-blue-400',
+                success: 'text-green-400',
+                error: 'text-red-400',
+                warning: 'text-yellow-400'
+            };
+            const logDiv = document.getElementById('log-output');
+            const prefix = {
+                info: 'ℹ️',
+                success: '✅',
+                error: '❌',
+                warning: '⚠️'
+            };
+            logDiv.innerHTML += `<div class="${colors[type]}">[${timestamp}] ${prefix[type]} ${message}</div>`;
+            logDiv.scrollTop = logDiv.scrollHeight;
+            console.log(`[${type.toUpperCase()}]`, message);
+        }
+
+        // 清除日志
+        function clearLog() {
+            document.getElementById('log-output').innerHTML = '';
+        }
+
+        // 检查配置
+        async function checkConfig() {
+            log('开始检查配置...', 'info');
+            const configDiv = document.getElementById('config-status');
+            configDiv.innerHTML = '';
+
+            // 检查代理服务器
+            try {
+                log(`检查代理服务器: ${PROXY_ENDPOINT}`, 'info');
+                const healthResponse = await fetch('http://localhost:3000/health');
+                const healthData = await healthResponse.json();
+
+                if (healthData.status === 'ok') {
+                    log('✓ 代理服务器运行正常', 'success');
+                    configDiv.innerHTML += `<p class="text-green-600">✅ 代理服务器: 运行中 (缓存: ${healthData.cache_enabled ? '启用' : '禁用'})</p>`;
+                } else {
+                    log('✗ 代理服务器状态异常', 'error');
+                    configDiv.innerHTML += `<p class="text-red-600">❌ 代理服务器: 状态异常</p>`;
+                }
+            } catch (error) {
+                log(`✗ 代理服务器连接失败: ${error.message}`, 'error');
+                configDiv.innerHTML += `<p class="text-red-600">❌ 代理服务器: 连接失败 (${error.message})</p>`;
+            }
+
+            // 检查localStorage配置
+            const searchProvider = localStorage.getItem('searchProvider');
+            const searchEndpoint = localStorage.getItem('searchEndpoint');
+
+            log(`本地存储配置: provider=${searchProvider}, endpoint=${searchEndpoint}`, 'info');
+
+            if (searchProvider === 'custom' && searchEndpoint === PROXY_ENDPOINT) {
+                log('✓ 前端配置正确', 'success');
+                configDiv.innerHTML += `<p class="text-green-600">✅ 前端配置: 已正确设置</p>`;
+            } else {
+                log('⚠ 前端配置需要更新', 'warning');
+                configDiv.innerHTML += `<p class="text-yellow-600">⚠️ 前端配置: 需要更新 (当前: ${searchProvider} @ ${searchEndpoint})</p>`;
+            }
+
+            log('配置检查完成', 'success');
+        }
+
+        // 清除缓存并重新加载
+        function clearAndReload() {
+            log('清除本地存储缓存...', 'info');
+            localStorage.removeItem('searchProvider');
+            localStorage.removeItem('searchEndpoint');
+            localStorage.removeItem('searchApiKey');
+            localStorage.removeItem('googleSearchEngineId');
+            log('缓存已清除，页面将重新加载', 'success');
+            setTimeout(() => location.reload(), 1000);
+        }
+
+        // 测试搜索
+        async function testSearch() {
+            const query = document.getElementById('searchQuery').value;
+            const count = parseInt(document.getElementById('searchCount').value) || 3;
+
+            await performSearch(query, count);
+        }
+
+        // 快速测试
+        async function quickTest(query) {
+            document.getElementById('searchQuery').value = query;
+            await performSearch(query, 3);
+        }
+
+        // 执行搜索
+        async function performSearch(query, count) {
+            clearLog();
+            log(`开始搜索测试: "${query}" (count: ${count})`, 'info');
+
+            const resultsDiv = document.getElementById('test-results');
+            resultsDiv.innerHTML = '<p class="text-blue-600">🔍 正在搜索...</p>';
+
+            try {
+                const startTime = Date.now();
+
+                // 构建URL
+                const url = `${PROXY_ENDPOINT}?q=${encodeURIComponent(query)}&count=${count}`;
+                log(`请求URL: ${url}`, 'info');
+
+                // 发送请求
+                const response = await fetch(url);
+                const duration = Date.now() - startTime;
+
+                log(`收到响应 (状态: ${response.status}, 耗时: ${duration}ms)`, 'info');
+
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+
+                const data = await response.json();
+                log(`响应数据: ${JSON.stringify(data, null, 2)}`, 'info');
+
+                // 显示结果
+                if (data.success && data.results && data.results.length > 0) {
+                    log(`✓ 搜索成功! 找到 ${data.results.length} 条结果`, 'success');
+
+                    let html = `<p class="text-green-600 mb-4">✅ 搜索成功! 找到 ${data.results.length} 条结果 (耗时: ${duration}ms)</p>`;
+
+                    data.results.forEach((result, index) => {
+                        const isMock = result.provider && result.provider.includes('Mock');
+                        const mockBadge = isMock ? '<span class="ml-2 px-2 py-1 bg-yellow-200 text-yellow-800 text-xs rounded">模拟数据</span>' : '';
+                        const cacheBadge = data.cached ? '<span class="ml-2 px-2 py-1 bg-blue-200 text-blue-800 text-xs rounded">缓存</span>' : '';
+
+                        html += `
+                            <div class="border rounded-lg p-4 ${isMock ? 'bg-yellow-50 border-yellow-200' : 'bg-gray-50'}">
+                                <h3 class="font-semibold text-lg mb-2">
+                                    ${index + 1}. ${result.title}
+                                    ${mockBadge}
+                                    ${cacheBadge}
+                                </h3>
+                                <p class="text-sm text-gray-600 mb-2">
+                                    <a href="${result.url}" target="_blank" class="text-blue-600 hover:underline">${result.url}</a>
+                                </p>
+                                <p class="text-gray-700">${result.snippet}</p>
+                                ${result.datePublished ? `<p class="text-xs text-gray-500 mt-2">发布日期: ${result.datePublished}</p>` : ''}
+                                <p class="text-xs text-gray-500 mt-1">来源: ${result.provider || '未知'}</p>
+                            </div>
+                        `;
+                    });
+
+                    resultsDiv.innerHTML = html;
+                } else if (data.cached) {
+                    log('⚠ 返回了空结果 (缓存)', 'warning');
+                    resultsDiv.innerHTML = '<p class="text-yellow-600">⚠️ 返回了空结果 (可能是缓存)</p>';
+                } else {
+                    log('⚠ 返回了空结果', 'warning');
+                    resultsDiv.innerHTML = '<p class="text-yellow-600">⚠️ 搜索成功但没有找到结果</p>';
+                }
+
+            } catch (error) {
+                log(`✗ 搜索失败: ${error.message}`, 'error');
+                resultsDiv.innerHTML = `
+                    <div class="bg-red-50 border border-red-200 rounded-lg p-4">
+                        <p class="text-red-600 font-semibold">❌ 搜索失败</p>
+                        <p class="text-red-700 mt-2">${error.message}</p>
+                        <p class="text-sm text-gray-600 mt-2">请检查:</p>
+                        <ul class="list-disc list-inside text-sm text-gray-600">
+                            <li>代理服务器是否运行在 http://localhost:3000</li>
+                            <li>浏览器控制台是否有CORS错误</li>
+                            <li>网络连接是否正常</li>
+                        </ul>
+                    </div>
+                `;
+            }
+        }
+
+        // 页面加载时检查配置
+        window.addEventListener('DOMContentLoaded', () => {
+            log('测试页面已加载', 'success');
+            checkConfig();
+        });
+    </script>
+</body>
+</html>

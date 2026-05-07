@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agent系统测试</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Vue 3 -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+
+    <!-- 图标库 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        .log-entry {
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 13px;
+            padding: 4px 8px;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        .log-entry:last-child {
+            border-bottom: none;
+        }
+        .test-card {
+            transition: all 0.3s ease;
+        }
+        .test-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+    </style>
+</head>
+<body class="bg-gray-100">
+    <div id="app" v-cloak>
+        <div class="container mx-auto px-4 py-8 max-w-6xl">
+
+            <!-- 标题 -->
+            <div class="text-center mb-8">
+                <h1 class="text-3xl font-bold text-gray-900 mb-2">
+                    <i class="fas fa-robot text-blue-600 mr-2"></i>
+                    Agent系统测试面板
+                </h1>
+                <p class="text-gray-600">测试单个Agent的执行和功能</p>
+            </div>
+
+            <!-- Agent状态 -->
+            <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+                <h2 class="text-xl font-semibold mb-4">
+                    <i class="fas fa-server text-green-600 mr-2"></i>
+                    Agent系统状态
+                </h2>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="bg-blue-50 rounded-lg p-4">
+                        <div class="text-sm text-blue-600 mb-1">系统状态</div>
+                        <div class="text-lg font-bold" :class="systemLoaded ? 'text-green-600' : 'text-red-600'">
+                            {{ systemLoaded ? '✅ 已加载' : '❌ 未加载' }}
+                        </div>
+                    </div>
+                    <div class="bg-purple-50 rounded-lg p-4">
+                        <div class="text-sm text-purple-600 mb-1">可用Agent数量</div>
+                        <div class="text-lg font-bold text-purple-600">
+                            {{ agentCount }} 个
+                        </div>
+                    </div>
+                    <div class="bg-green-50 rounded-lg p-4">
+                        <div class="text-sm text-green-600 mb-1">测试通过</div>
+                        <div class="text-lg font-bold text-green-600">
+                            {{ passedTests }} / {{ totalTests }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Agent测试卡片 -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                <!-- BaseAgent测试 -->
+                <div class="test-card bg-white rounded-lg shadow-md p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-lg font-semibold">BaseAgent基类</h3>
+                        <span class="text-xs px-2 py-1 rounded" :class="testResults.baseAgent ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600'">
+                            {{ testResults.baseAgent ? '✅ 通过' : '未测试' }}
+                        </span>
+                    </div>
+                    <p class="text-sm text-gray-600 mb-4">测试Agent基类的基本功能：状态管理、日志记录、输入验证</p>
+                    <button @click="testBaseAgent"
+                            :disabled="testing"
+                            class="w-full px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-300">
+                        <i class="fas fa-play mr-2"></i>运行测试
+                    </button>
+                </div>
+
+                <!-- DataCollectionAgent测试 -->
+                <div class="test-card bg-white rounded-lg shadow-md p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-lg font-semibold">DataCollectionAgent</h3>
+                        <span class="text-xs px-2 py-1 rounded" :class="testResults.dataCollection ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600'">
+                            {{ testResults.dataCollection ? '✅ 通过' : '未测试' }}
+                        </span>
+                    </div>
+                    <p class="text-sm text-gray-600 mb-4">测试资料收集Agent：文件内容提取、AI分析、结果合并</p>
+                    <button @click="testDataCollectionAgent"
+                            :disabled="testing || !hasApiConfig"
+                            class="w-full px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-300">
+                        <i class="fas fa-play mr-2"></i>运行测试
+                    </button>
+                    <p v-if="!hasApiConfig" class="text-xs text-red-500 mt-2">
+                        ⚠️ 需要配置API密钥
+                    </p>
+                </div>
+
+                <!-- RequirementAnalysisAgent测试 -->
+                <div class="test-card bg-white rounded-lg shadow-md p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-lg font-semibold">RequirementAnalysisAgent</h3>
+                        <span class="text-xs px-2 py-1 rounded" :class="testResults.requirementAnalysis ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600'">
+                            {{ testResults.requirementAnalysis ? '✅ 通过' : '未测试' }}
+                        </span>
+                    </div>
+                    <p class="text-sm text-gray-600 mb-4">测试需求分析Agent：4步分析流程、两份报告生成</p>
+                    <button @click="testRequirementAnalysisAgent"
+                            :disabled="testing || !hasApiConfig"
+                            class="w-full px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-300">
+                        <i class="fas fa-play mr-2"></i>运行测试
+                    </button>
+                </div>
+
+                <!-- AgentOrchestrator测试 -->
+                <div class="test-card bg-white rounded-lg shadow-md p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-lg font-semibold">AgentOrchestrator协调器</h3>
+                        <span class="text-xs px-2 py-1 rounded" :class="testResults.orchestrator ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600'">
+                            {{ testResults.orchestrator ? '✅ 通过' : '未测试' }}
+                        </span>
+                    </div>
+                    <p class="text-sm text-gray-600 mb-4">测试协调器：Agent初始化、执行链管理、数据流转</p>
+                    <button @click="testOrchestrator"
+                            :disabled="testing"
+                            class="w-full px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-300">
+                        <i class="fas fa-play mr-2"></i>运行测试
+                    </button>
+                </div>
+            </div>
+
+            <!-- 测试日志 -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-xl font-semibold">
+                        <i class="fas fa-terminal text-gray-600 mr-2"></i>
+                        测试日志
+                    </h2>
+                    <button @click="clearLogs" class="text-sm px-3 py-1 text-gray-600 hover:bg-gray-100 rounded">
+                        <i class="fas fa-trash mr-1"></i>清空
+                    </button>
+                </div>
+                <div class="bg-gray-900 rounded-lg p-4 h-96 overflow-y-auto">
+                    <div v-if="logs.length === 0" class="text-gray-500 text-center py-8">
+                        暂无日志
+                    </div>
+                    <div v-for="(log, index) in logs" :key="index"
+                         class="log-entry"
+                         :style="{ color: getLogColor(log.level) }">
+                        <span class="text-gray-500">[{{ log.time }}]</span>
+                        <span class="ml-2">{{ log.message }}</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 测试结果详情 -->
+            <div v-if="currentTestResult" class="bg-white rounded-lg shadow-md p-6 mt-6">
+                <h2 class="text-xl font-semibold mb-4">
+                    <i class="fas fa-check-circle text-green-600 mr-2"></i>
+                    测试结果详情
+                </h2>
+                <pre class="bg-gray-50 rounded-lg p-4 overflow-x-auto text-sm">{{ JSON.stringify(currentTestResult, null, 2) }}</pre>
+            </div>
+
+        </div>
+    </div>
+
+    <script src="js/agents/BaseAgent.js"></script>
+    <script src="js/agents/DataCollectionAgent.js"></script>
+    <script src="js/agents/RequirementAnalysisAgent.js"></script>
+    <script src="js/agents/SolutionDesignAgent.js"></script>
+    <script src="js/agents/OutlineGenerationAgent.js"></script>
+    <script src="js/agents/DetailWritingAgent.js"></script>
+    <script src="js/agents/PPTGenerationAgent.js"></script>
+    <script src="js/agents/AgentOrchestrator.js"></script>
+    <script src="js/agents/DataChainVisualization.js"></script>
+    <script src="js/agents/index.js"></script>
+
+    <script>
+        const { createApp } = Vue;
+
+        createApp({
+            data() {
+                return {
+                    systemLoaded: false,
+                    agentCount: 0,
+                    testing: false,
+                    hasApiConfig: false,
+                    logs: [],
+                    testResults: {
+                        baseAgent: false,
+                        dataCollection: false,
+                        requirementAnalysis: false,
+                        orchestrator: false
+                    },
+                    currentTestResult: null
+                };
+            },
+            computed: {
+                passedTests() {
+                    return Object.values(this.testResults).filter(v => v).length;
+                },
+                totalTests() {
+                    return Object.keys(this.testResults).length;
+                }
+            },
+            mounted() {
+                this.checkSystem();
+                this.checkApiConfig();
+            },
+            methods: {
+                checkSystem() {
+                    this.log('info', '检查Agent系统...');
+                    if (typeof window.AgentSystem !== 'undefined') {
+                        this.systemLoaded = true;
+                        this.agentCount = 6;
+                        this.log('success', '✅ Agent系统已加载');
+                        this.log('info', `可用Agent: BaseAgent, DataCollectionAgent, RequirementAnalysisAgent, SolutionDesignAgent, OutlineGenerationAgent, DetailWritingAgent, PPTGenerationAgent`);
+                    } else {
+                        this.log('error', '❌ Agent系统未加载');
+                    }
+                },
+                checkApiConfig() {
+                    try {
+                        const config = localStorage.getItem('apiConfig');
+                        if (config) {
+                            const parsed = JSON.parse(config);
+                            this.hasApiConfig = !!(parsed.apiKey && parsed.provider);
+                            if (this.hasApiConfig) {
+                                this.log('info', `✅ API配置已找到 (Provider: ${parsed.provider})`);
+                            } else {
+                                this.log('warning', '⚠️ API配置不完整，请设置API密钥');
+                            }
+                        } else {
+                            this.log('warning', '⚠️ 未找到API配置');
+                        }
+                    } catch (e) {
+                        this.log('error', '❌ 读取API配置失败: ' + e.message);
+                    }
+                },
+                async testBaseAgent() {
+                    this.testing = true;
+                    this.currentTestResult = null;
+                    this.log('info', '=== 开始测试 BaseAgent ===');
+
+                    try {
+                        // 创建测试Agent
+                        const TestAgent = class extends BaseAgent {
+                            constructor() {
+                                super('测试Agent', '用于测试的Agent');
+                            }
+                            async execute(inputData, context) {
+                                this.log('info', '执行测试逻辑...');
+                                return { success: true, message: '测试成功' };
+                            }
+                        };
+
+                        const agent = new TestAgent();
+
+                        // 测试1: 状态管理
+                        this.log('info', '测试1: 状态管理');
+                        this.assert(agent.getStatus() === 'idle', '初始状态应为idle');
+                        agent.setStatus('running');
+                        this.assert(agent.getStatus() === 'running', '状态应变为running');
+
+                        // 测试2: 输入验证
+                        this.log('info', '测试2: 输入验证');
+                        const validation1 = agent.validateInput({ test: 'data' });
+                        this.assert(validation1.valid === true, '有效输入应通过验证');
+
+                        // 测试3: 日志记录
+                        this.log('info', '测试3: 日志记录');
+                        this.log('success', '✅ BaseAgent测试通过');
+                        this.testResults.baseAgent = true;
+
+                        this.currentTestResult = {
+                            test: 'BaseAgent',
+                            status: 'passed',
+                            message: '所有基础功能正常'
+                        };
+
+                    } catch (error) {
+                        this.log('error', '❌ BaseAgent测试失败: ' + error.message);
+                        this.currentTestResult = {
+                            test: 'BaseAgent',
+                            status: 'failed',
+                            error: error.message
+                        };
+                    }
+
+                    this.testing = false;
+                    this.log('info', '=== BaseAgent 测试完成 ===');
+                },
+                async testDataCollectionAgent() {
+                    this.testing = true;
+                    this.currentTestResult = null;
+                    this.log('info', '=== 开始测试 DataCollectionAgent ===');
+
+                    try {
+                        const agent = new DataCollectionAgent();
+
+                        // 测试输入要求
+                        this.log('info', '测试1: 输入要求检查');
+                        const requirements = agent.getInputRequirements();
+                        this.assert(requirements.requiredFields.includes('files'), '应要求files字段');
+
+                        // 测试Agent初始化
+                        this.log('info', '测试2: Agent初始化');
+                        this.assert(agent.name === '资料收集Agent', 'Agent名称正确');
+                        this.assert(agent.getStatus() === 'idle', '初始状态为idle');
+
+                        this.log('success', '✅ DataCollectionAgent测试通过');
+                        this.testResults.dataCollection = true;
+
+                        this.currentTestResult = {
+                            test: 'DataCollectionAgent',
+                            status: 'passed',
+                            message: 'Agent结构验证通过（未测试AI调用）'
+                        };
+
+                    } catch (error) {
+                        this.log('error', '❌ DataCollectionAgent测试失败: ' + error.message);
+                        this.currentTestResult = {
+                            test: 'DataCollectionAgent',
+                            status: 'failed',
+                            error: error.message
+                        };
+                    }
+
+                    this.testing = false;
+                    this.log('info', '=== DataCollectionAgent 测试完成 ===');
+                },
+                async testRequirementAnalysisAgent() {
+                    this.testing = true;
+                    this.currentTestResult = null;
+                    this.log('info', '=== 开始测试 RequirementAnalysisAgent ===');
+
+                    try {
+                        const agent = new RequirementAnalysisAgent();
+
+                        // 测试输入要求
+                        this.log('info', '测试1: 输入要求检查');
+                        const requirements = agent.getInputRequirements();
+                        this.assert(requirements.requiredFields.includes('projectData'), '应要求projectData字段');
+
+                        // 测试Prompt构建
+                        this.log('info', '测试2: Prompt构建');
+                        const prompt = agent.buildAnalysisPrompt({
+                            name: '测试项目',
+                            scenarioType: '智慧园区',
+                            budget: '100万',
+                            timeline: '6个月',
+                            stakeholders: '园区管理方',
+                            solutionStrategy: '轻量级改造'
+                        }, '');
+                        this.assert(prompt.includes('4个步骤'), 'Prompt应包含4步分析流程');
+
+                        this.log('success', '✅ RequirementAnalysisAgent测试通过');
+                        this.testResults.requirementAnalysis = true;
+
+                        this.currentTestResult = {
+                            test: 'RequirementAnalysisAgent',
+                            status: 'passed',
+                            message: 'Agent和Prompt验证通过'
+                        };
+
+                    } catch (error) {
+                        this.log('error', '❌ RequirementAnalysisAgent测试失败: ' + error.message);
+                        this.currentTestResult = {
+                            test: 'RequirementAnalysisAgent',
+                            status: 'failed',
+                            error: error.message
+                        };
+                    }
+
+                    this.testing = false;
+                    this.log('info', '=== RequirementAnalysisAgent 测试完成 ===');
+                },
+                async testOrchestrator() {
+                    this.testing = true;
+                    this.currentTestResult = null;
+                    this.log('info', '=== 开始测试 AgentOrchestrator ===');
+
+                    try {
+                        // 创建模拟rootInstance
+                        const mockRootInstance = {
+                            callAI: async (prompt) => {
+                                return 'AI模拟响应';
+                            }
+                        };
+
+                        // 创建协调器
+                        this.log('info', '测试1: 协调器初始化');
+                        const orchestrator = new AgentOrchestrator(mockRootInstance);
+                        this.assert(orchestrator !== null, '协调器应成功创建');
+
+                        // 测试Agent注册
+                        this.log('info', '测试2: Agent注册和初始化');
+                        orchestrator.initializeAgents();
+                        this.assert(Object.keys(orchestrator.agents).length === 6, '应注册6个Agent');
+
+                        // 测试执行链
+                        this.log('info', '测试3: 执行链管理');
+                        orchestrator.recordStage('测试阶段', 'completed', { test: 'data' });
+                        this.assert(orchestrator.getExecutionChain().length === 1, '执行链应有1条记录');
+
+                        // 测试数据链
+                        this.log('info', '测试4: 数据链管理');
+                        orchestrator.dataChain = { testData: 'test' };
+                        this.assert(orchestrator.getDataChain().testData === 'test', '数据链应正确存储');
+
+                        this.log('success', '✅ AgentOrchestrator测试通过');
+                        this.testResults.orchestrator = true;
+
+                        this.currentTestResult = {
+                            test: 'AgentOrchestrator',
+                            status: 'passed',
+                            message: '协调器核心功能验证通过',
+                            agentsRegistered: Object.keys(orchestrator.agents).length,
+                            executionChainLength: orchestrator.getExecutionChain().length
+                        };
+
+                    } catch (error) {
+                        this.log('error', '❌ AgentOrchestrator测试失败: ' + error.message);
+                        this.currentTestResult = {
+                            test: 'AgentOrchestrator',
+                            status: 'failed',
+                            error: error.message
+                        };
+                    }
+
+                    this.testing = false;
+                    this.log('info', '=== AgentOrchestrator 测试完成 ===');
+                },
+                assert(condition, message) {
+                    if (!condition) {
+                        throw new Error(message);
+                    }
+                    this.log('success', '  ✓ ' + message);
+                },
+                log(level, message) {
+                    const time = new Date().toLocaleTimeString('zh-CN');
+                    this.logs.push({ level, message, time });
+                    // 自动滚动到底部
+                    this.$nextTick(() => {
+                        const container = document.querySelector('.bg-gray-900.rounded-lg');
+                        if (container) {
+                            container.scrollTop = container.scrollHeight;
+                        }
+                    });
+                },
+                clearLogs() {
+                    this.logs = [];
+                },
+                getLogColor(level) {
+                    const colors = {
+                        info: '#60A5FA',
+                        success: '#34D399',
+                        warning: '#FBBF24',
+                        error: '#F87171'
+                    };
+                    return colors[level] || '#9CA3AF';
+                }
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>

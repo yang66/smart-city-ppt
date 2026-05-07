@@ -1,0 +1,1752 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智慧城市方案设计智能体系统</title>
+
+    <!-- 禁止浏览器缓存 -->
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+
+    <!-- Tailwind CSS (CDN) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Vue 3 (CDN) -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+
+    <!-- Marked.js - 用于渲染Markdown -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+    <!-- 图标库 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- PDF.js - 用于读取PDF文件 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script>
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    </script>
+
+    <!-- Mammoth.js - 用于读取Word文件 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+
+    <!-- XLSX.js - 用于读取Excel文件 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+    <!-- PptxGenJS - 用于生成PPT文件 (多CDN备份) -->
+    <script>
+        // 动态加载 PptxGenJS，尝试多个 CDN 源
+        (function() {
+            const cdnUrls = [
+                'https://unpkg.com/pptxgenjs@3.12.0/dist/pptxgen.bundle.js',
+                'https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js',
+                '/libs/pptxgen.bundle.js'  // 本地备份
+            ];
+
+            let currentIndex = 0;
+
+            function loadScript(url) {
+                return new Promise((resolve, reject) => {
+                    const script = document.createElement('script');
+                    script.src = url;
+                    script.onload = () => {
+                        console.log('✅ PptxGenJS 加载成功:', url);
+                        if (typeof window.PptxGenJS !== 'undefined') {
+                            console.log('✅ PptxGenJS 全局变量可用');
+                        }
+                        resolve();
+                    };
+                    script.onerror = () => {
+                        console.warn('❌ PptxGenJS 加载失败:', url);
+                        currentIndex++;
+                        if (currentIndex < cdnUrls.length) {
+                            console.log('🔄 尝试下一个 CDN:', cdnUrls[currentIndex]);
+                            loadScript(cdnUrls[currentIndex]).then(resolve).catch(reject);
+                        } else {
+                            reject(new Error('所有 CDN 源都无法加载 PptxGenJS'));
+                        }
+                    };
+                    document.head.appendChild(script);
+                });
+            }
+
+            // 开始加载
+            loadScript(cdnUrls[0]).catch(err => {
+                console.error('❌ 无法加载 PptxGenJS:', err.message);
+                console.error('请检查网络连接或手动下载库文件到 /libs/ 目录');
+            });
+        })();
+    </script>
+
+    <!-- JSZip - 用于解析PPT文件 -->
+    <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+
+    <!-- FileSaver.js - 用于下载文件 -->
+    <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
+
+    <style>
+        /* 自定义样式补充 */
+        [v-cloak] {
+            display: none;
+        }
+
+        .stage-transition {
+            transition: all 0.3s ease-in-out;
+        }
+
+        .fade-enter-active, .fade-leave-active {
+            transition: opacity 0.3s ease;
+        }
+
+        .fade-enter-from, .fade-leave-to {
+            opacity: 0;
+        }
+
+        /* 滚动条样式 */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #c1c1c1;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #a8a8a8;
+        }
+
+        /* Markdown内容样式 - 增强版 */
+        .markdown-content {
+            line-height: 1.8;
+            color: #374151;
+        }
+
+        .markdown-content h1 {
+            font-size: 2rem;
+            font-weight: 700;
+            margin-top: 2.5rem;
+            margin-bottom: 1.5rem;
+            color: #111827;
+            border-bottom: 3px solid #3b82f6;
+            padding-bottom: 0.5rem;
+        }
+
+        .markdown-content h2 {
+            font-size: 1.75rem;
+            font-weight: 600;
+            margin-top: 2rem;
+            margin-bottom: 1rem;
+            color: #1f2937;
+            border-bottom: 2px solid #e5e7eb;
+            padding-bottom: 0.3rem;
+        }
+
+        .markdown-content h3 {
+            font-size: 1.5rem;
+            font-weight: 600;
+            margin-top: 1.5rem;
+            margin-bottom: 0.75rem;
+            color: #374151;
+        }
+
+        .markdown-content h4 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin-top: 1.25rem;
+            margin-bottom: 0.5rem;
+            color: #4b5563;
+        }
+
+        .markdown-content p {
+            margin-bottom: 1rem;
+            line-height: 1.8;
+            color: #374151;
+        }
+
+        /* 列表样式 */
+        .markdown-content ul, .markdown-content ol {
+            margin-left: 2rem;
+            margin-bottom: 1.5rem;
+            line-height: 1.8;
+        }
+
+        .markdown-content ul {
+            list-style-type: disc;
+        }
+
+        .markdown-content ol {
+            list-style-type: decimal;
+        }
+
+        .markdown-content li {
+            margin-bottom: 0.75rem;
+            color: #374151;
+            padding-left: 0.5rem;
+        }
+
+        .markdown-content li ul {
+            margin-top: 0.5rem;
+        }
+
+        /* 表格样式 */
+        .markdown-content table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 2rem 0;
+            background: white;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            border-radius: 0.5rem;
+            overflow: hidden;
+        }
+
+        .markdown-content th {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            font-weight: 600;
+            padding: 1rem;
+            text-align: left;
+            font-size: 0.95rem;
+        }
+
+        .markdown-content td {
+            padding: 0.875rem 1rem;
+            border-bottom: 1px solid #e5e7eb;
+            color: #374151;
+        }
+
+        .markdown-content tr:last-child td {
+            border-bottom: none;
+        }
+
+        .markdown-content tr:hover {
+            background-color: #f9fafb;
+        }
+
+        /* 粗体和斜体 */
+        .markdown-content strong {
+            font-weight: 700;
+            color: #111827;
+        }
+
+        .markdown-content em {
+            font-style: italic;
+            color: #4b5563;
+        }
+
+        /* 代码块 */
+        .markdown-content code {
+            background-color: #f3f4f6;
+            padding: 0.2rem 0.4rem;
+            border-radius: 0.25rem;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9em;
+            color: #dc2626;
+        }
+
+        .markdown-content pre {
+            background-color: #1f2937;
+            color: #f9fafb;
+            padding: 1rem;
+            border-radius: 0.5rem;
+            overflow-x: auto;
+            margin: 1.5rem 0;
+        }
+
+        .markdown-content pre code {
+            background-color: transparent;
+            color: inherit;
+            padding: 0;
+        }
+
+        /* 引用 */
+        .markdown-content blockquote {
+            border-left: 4px solid #3b82f6;
+            padding-left: 1rem;
+            margin: 1.5rem 0;
+            color: #6b7280;
+            font-style: italic;
+            background-color: #f9fafb;
+            padding: 1rem;
+            border-radius: 0.25rem;
+        }
+
+        /* 分隔线 */
+        .markdown-content hr {
+            border: none;
+            border-top: 2px solid #e5e7eb;
+            margin: 2rem 0;
+        }
+
+        /* PPT案例选择器样式 */
+        .ppt-case-selector {
+            background: white;
+            border-radius: 12px;
+            max-width: 900px;
+            width: 90vw;
+            max-height: 85vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .ppt-case-selector .selector-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 24px;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        .ppt-case-selector .selector-header h3 {
+            margin: 0;
+            font-size: 18px;
+            font-weight: 600;
+            color: #111827;
+        }
+
+        .ppt-case-selector .selector-actions {
+            display: flex;
+            gap: 12px;
+        }
+
+        .ppt-case-selector .btn-upload {
+            padding: 8px 16px;
+            background: #3b82f6;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: background 0.2s;
+        }
+
+        .ppt-case-selector .btn-upload:hover {
+            background: #2563eb;
+        }
+
+        .ppt-case-selector .btn-close {
+            padding: 8px 12px;
+            background: transparent;
+            color: #6b7280;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background 0.2s;
+        }
+
+        .ppt-case-selector .btn-close:hover {
+            background: #f3f4f6;
+            color: #111827;
+        }
+
+        .ppt-case-selector .search-bar {
+            padding: 16px 24px;
+            border-bottom: 1px solid #e5e7eb;
+            position: relative;
+        }
+
+        .ppt-case-selector .search-icon {
+            position: absolute;
+            left: 36px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #9ca3af;
+        }
+
+        .ppt-case-selector .search-input {
+            width: 100%;
+            padding: 10px 16px 10px 36px;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+            font-size: 14px;
+            box-sizing: border-box;
+        }
+
+        .ppt-case-selector .search-input:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+
+        .ppt-case-selector .tabs {
+            display: flex;
+            gap: 8px;
+            padding: 16px 24px 0;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        .ppt-case-selector .tab-button {
+            padding: 10px 16px;
+            background: transparent;
+            color: #6b7280;
+            border: none;
+            border-bottom: 2px solid transparent;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s;
+        }
+
+        .ppt-case-selector .tab-button:hover {
+            color: #111827;
+        }
+
+        .ppt-case-selector .tab-button.active {
+            color: #3b82f6;
+            border-bottom-color: #3b82f6;
+        }
+
+        .ppt-case-selector .selector-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px 24px;
+        }
+
+        .ppt-case-selector .items-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 16px;
+        }
+
+        .ppt-case-selector .item-card {
+            background: white;
+            border: 2px solid #e5e7eb;
+            border-radius: 12px;
+            overflow: hidden;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .ppt-case-selector .item-card:hover {
+            border-color: #3b82f6;
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.15);
+            transform: translateY(-2px);
+        }
+
+        .ppt-case-selector .item-card.selected {
+            border-color: #3b82f6;
+            background: #eff6ff;
+        }
+
+        .ppt-case-selector .item-preview {
+            position: relative;
+            height: 160px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .ppt-case-selector .preview-image {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .ppt-case-selector .preview-placeholder {
+            color: white;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .ppt-case-selector .preview-placeholder i {
+            font-size: 48px;
+            opacity: 0.8;
+        }
+
+        .ppt-case-selector .preview-placeholder span {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .ppt-case-selector .selected-badge {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            background: #3b82f6;
+            color: white;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .ppt-case-selector .item-info {
+            padding: 16px;
+        }
+
+        .ppt-case-selector .item-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 8px;
+        }
+
+        .ppt-case-selector .item-name {
+            margin: 0;
+            font-size: 16px;
+            font-weight: 600;
+            color: #111827;
+        }
+
+        .ppt-case-selector .btn-delete {
+            padding: 4px 8px;
+            background: transparent;
+            color: #ef4444;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            opacity: 0;
+            transition: all 0.2s;
+        }
+
+        .ppt-case-selector .item-card:hover .btn-delete {
+            opacity: 1;
+        }
+
+        .ppt-case-selector .btn-delete:hover {
+            background: #fef2f2;
+        }
+
+        .ppt-case-selector .item-description {
+            margin: 8px 0;
+            font-size: 13px;
+            color: #6b7280;
+            line-height: 1.5;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .ppt-case-selector .item-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 12px;
+        }
+
+        .ppt-case-selector .tag {
+            padding: 4px 10px;
+            background: #f3f4f6;
+            color: #4b5563;
+            border-radius: 12px;
+            font-size: 12px;
+        }
+
+        .ppt-case-selector .item-meta {
+            display: flex;
+            gap: 12px;
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid #f3f4f6;
+        }
+
+        .ppt-case-selector .meta-item {
+            font-size: 12px;
+            color: #9ca3af;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .ppt-case-selector .empty-state,
+        .ppt-case-selector .no-results {
+            text-align: center;
+            padding: 60px 20px;
+            color: #6b7280;
+        }
+
+        .ppt-case-selector .empty-icon {
+            font-size: 64px;
+            margin-bottom: 16px;
+            opacity: 0.5;
+        }
+
+        .ppt-case-selector .empty-text {
+            font-size: 16px;
+            margin-bottom: 8px;
+        }
+
+        .ppt-case-selector .btn-empty {
+            margin-top: 16px;
+            padding: 10px 20px;
+            background: #3b82f6;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .ppt-case-selector .reuse-mode {
+            padding: 16px 24px;
+            background: #f9fafb;
+            border-top: 1px solid #e5e7eb;
+        }
+
+        .ppt-case-selector .reuse-mode h4 {
+            margin: 0 0 12px;
+            font-size: 14px;
+            font-weight: 600;
+            color: #111827;
+        }
+
+        .ppt-case-selector .mode-options {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .ppt-case-selector .mode-option {
+            display: flex;
+            gap: 12px;
+            padding: 12px;
+            background: white;
+            border: 2px solid #e5e7eb;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .ppt-case-selector .mode-option:hover {
+            border-color: #d1d5db;
+        }
+
+        .ppt-case-selector .mode-option input:checked + .mode-content {
+            color: #3b82f6;
+        }
+
+        .ppt-case-selector .mode-option input:checked + .mode-content strong {
+            color: #3b82f6;
+        }
+
+        .ppt-case-selector .mode-content {
+            flex: 1;
+            display: flex;
+            gap: 12px;
+            align-items: flex-start;
+        }
+
+        .ppt-case-selector .mode-content i {
+            font-size: 20px;
+            color: #9ca3af;
+            margin-top: 2px;
+        }
+
+        .ppt-case-selector .mode-content strong {
+            display: block;
+            font-size: 14px;
+            color: #111827;
+        }
+
+        .ppt-case-selector .mode-content p {
+            margin: 4px 0 0;
+            font-size: 13px;
+            color: #6b7280;
+        }
+
+        .ppt-case-selector .selector-footer {
+            padding: 16px 24px;
+            background: white;
+            border-top: 1px solid #e5e7eb;
+        }
+
+        .ppt-case-selector .selection-summary {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 12px;
+            font-size: 14px;
+        }
+
+        .ppt-case-selector .selection-summary .hint {
+            color: #9ca3af;
+        }
+
+        .ppt-case-selector .mode-badge {
+            padding: 2px 8px;
+            background: #dbeafe;
+            color: #1e40af;
+            border-radius: 4px;
+            font-size: 12px;
+        }
+
+        .ppt-case-selector .footer-actions {
+            display: flex;
+            gap: 12px;
+            justify-content: flex-end;
+        }
+
+        .ppt-case-selector .btn-cancel {
+            padding: 10px 20px;
+            background: white;
+            color: #374151;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+
+        .ppt-case-selector .btn-cancel:hover {
+            background: #f9fafb;
+            border-color: #9ca3af;
+        }
+
+        .ppt-case-selector .btn-confirm {
+            padding: 10px 20px;
+            background: #3b82f6;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: background 0.2s;
+        }
+
+        .ppt-case-selector .btn-confirm:hover:not(:disabled) {
+            background: #2563eb;
+        }
+
+        .ppt-case-selector .btn-confirm:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .ppt-case-selector .uploader-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 60;
+        }
+
+        /* PPT案例上传器样式 */
+        .ppt-case-uploader {
+            background: white;
+            border-radius: 12px;
+            max-width: 600px;
+            width: 90vw;
+            max-height: 85vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .ppt-case-uploader .uploader-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 24px;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        .ppt-case-uploader .uploader-header h3 {
+            margin: 0;
+            font-size: 18px;
+            font-weight: 600;
+            color: #111827;
+        }
+
+        .ppt-case-uploader .btn-close {
+            padding: 8px 12px;
+            background: transparent;
+            color: #6b7280;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background 0.2s;
+        }
+
+        .ppt-case-uploader .btn-close:hover {
+            background: #f3f4f6;
+            color: #111827;
+        }
+
+        .ppt-case-uploader .uploader-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px;
+        }
+
+        .ppt-case-uploader .upload-area {
+            border: 2px dashed #d1d5db;
+            border-radius: 12px;
+            padding: 48px 24px;
+            text-align: center;
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+
+        .ppt-case-uploader .upload-area:hover,
+        .ppt-case-uploader .upload-area.drag-over {
+            border-color: #3b82f6;
+            background: #eff6ff;
+        }
+
+        .ppt-case-uploader .upload-icon {
+            font-size: 48px;
+            color: #9ca3af;
+            margin-bottom: 16px;
+        }
+
+        .ppt-case-uploader .upload-text {
+            font-size: 16px;
+            font-weight: 500;
+            color: #374151;
+            margin: 0 0 8px 0;
+        }
+
+        .ppt-case-uploader .upload-hint {
+            color: #6b7280;
+            margin: 8px 0;
+        }
+
+        .ppt-case-uploader .btn-select {
+            margin-top: 16px;
+            padding: 10px 20px;
+            background: #3b82f6;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: background 0.2s;
+        }
+
+        .ppt-case-uploader .btn-select:hover {
+            background: #2563eb;
+        }
+
+        .ppt-case-uploader .file-input {
+            display: none;
+        }
+
+        .ppt-case-uploader .upload-note {
+            margin-top: 12px;
+            font-size: 12px;
+            color: #9ca3af;
+        }
+
+        .ppt-case-uploader .upload-progress {
+            text-align: center;
+            padding: 48px 24px;
+        }
+
+        .ppt-case-uploader .progress-header {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            margin-bottom: 20px;
+            font-size: 16px;
+            font-weight: 500;
+            color: #374151;
+        }
+
+        .ppt-case-uploader .progress-bar {
+            width: 100%;
+            max-width: 300px;
+            height: 8px;
+            margin: 0 auto 12px;
+        }
+
+        .ppt-case-uploader .progress-bar::-webkit-progress-bar {
+            background: #e5e7eb;
+            border-radius: 4px;
+        }
+
+        .ppt-case-uploader .progress-bar::-webkit-progress-value {
+            background: #3b82f6;
+            border-radius: 4px;
+            transition: width 0.3s;
+        }
+
+        .ppt-case-uploader .progress-text {
+            font-size: 14px;
+            color: #6b7280;
+            margin: 0;
+        }
+
+        .ppt-case-uploader .case-form {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .ppt-case-uploader .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .ppt-case-uploader .form-group label {
+            font-size: 14px;
+            font-weight: 500;
+            color: #374151;
+        }
+
+        .ppt-case-uploader .form-input,
+        .ppt-case-uploader .form-textarea,
+        .ppt-case-uploader .form-select {
+            padding: 10px 12px;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+            font-size: 14px;
+            color: #111827;
+            transition: border-color 0.2s;
+            box-sizing: border-box;
+        }
+
+        .ppt-case-uploader .form-input:focus,
+        .ppt-case-uploader .form-textarea:focus,
+        .ppt-case-uploader .form-select:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+
+        .ppt-case-uploader .form-textarea {
+            resize: vertical;
+            min-height: 80px;
+            font-family: inherit;
+        }
+
+        .ppt-case-uploader .tags-input {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 8px;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+            min-height: 42px;
+        }
+
+        .ppt-case-uploader .tag-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 4px 10px;
+            background: #dbeafe;
+            color: #1e40af;
+            border-radius: 12px;
+            font-size: 13px;
+        }
+
+        .ppt-case-uploader .tag-item i {
+            cursor: pointer;
+            opacity: 0.7;
+            transition: opacity 0.2s;
+        }
+
+        .ppt-case-uploader .tag-item i:hover {
+            opacity: 1;
+        }
+
+        .ppt-case-uploader .tag-input-field {
+            flex: 1;
+            min-width: 100px;
+            padding: 4px 8px;
+            border: none;
+            font-size: 14px;
+            outline: none;
+        }
+
+        .ppt-case-uploader .tag-input-field::placeholder {
+            color: #9ca3af;
+        }
+
+        .ppt-case-uploader .scenario-type-input {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .ppt-case-uploader .custom-scenario-input {
+            margin-top: 6px;
+            padding: 10px 12px;
+            border: 2px solid #3b82f6;
+            border-radius: 6px;
+            font-size: 14px;
+            animation: slideDown 0.2s ease-out;
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .ppt-case-uploader .input-hint {
+            font-size: 12px;
+            color: #6b7280;
+            font-style: italic;
+        }
+
+        .ppt-case-uploader .label-action {
+            float: right;
+            padding: 4px 8px;
+            background: #f3f4f6;
+            border: 1px solid #d1d5db;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            color: #6b7280;
+            transition: all 0.2s;
+        }
+
+        .ppt-case-uploader .label-action:hover {
+            background: #e5e7eb;
+            color: #374151;
+        }
+
+        /* 场景类型管理面板 */
+        .ppt-case-uploader .scenario-manager {
+            margin-top: 16px;
+            padding: 16px;
+            background: #f9fafb;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+        }
+
+        .ppt-case-uploader .scenario-manager-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .ppt-case-uploader .scenario-manager-header h5 {
+            margin: 0;
+            font-size: 14px;
+            font-weight: 600;
+            color: #111827;
+        }
+
+        .ppt-case-uploader .btn-close-mini {
+            padding: 4px 8px;
+            background: transparent;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            color: #6b7280;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+
+        .ppt-case-uploader .btn-close-mini:hover {
+            background: #e5e7eb;
+            color: #111827;
+        }
+
+        .ppt-case-uploader .add-scenario-form {
+            margin-bottom: 16px;
+        }
+
+        .ppt-case-uploader .input-group {
+            display: flex;
+            gap: 8px;
+        }
+
+        .ppt-case-uploader .form-input-sm {
+            flex: 1;
+            padding: 8px 10px;
+            font-size: 13px;
+        }
+
+        .ppt-case-uploader .btn-add {
+            padding: 8px 16px;
+            background: #3b82f6;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: background 0.2s;
+            white-space: nowrap;
+        }
+
+        .ppt-case-uploader .btn-add:hover:not(:disabled) {
+            background: #2563eb;
+        }
+
+        .ppt-case-uploader .btn-add:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* 单输入框样式 */
+        .ppt-case-uploader .input-group-single {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .ppt-case-uploader .input-group-single .form-input {
+            flex: 1;
+            padding: 10px 12px;
+            font-size: 14px;
+        }
+
+        .ppt-case-uploader .scenario-list {
+            max-height: 200px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .ppt-case-uploader .scenario-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 12px;
+            background: white;
+            border: 1px solid #e5e7eb;
+            border-radius: 6px;
+            transition: all 0.2s;
+        }
+
+        .ppt-case-uploader .scenario-item:hover {
+            border-color: #d1d5db;
+        }
+
+        .ppt-case-uploader .scenario-item.is-default {
+            background: #f3f4f6;
+        }
+
+        .ppt-case-uploader .scenario-info {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            flex: 1;
+        }
+
+        .ppt-case-uploader .scenario-name {
+            font-size: 14px;
+            font-weight: 500;
+            color: #111827;
+        }
+
+        .ppt-case-uploader .btn-remove {
+            padding: 6px 10px;
+            background: transparent;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            color: #ef4444;
+            font-size: 13px;
+            transition: all 0.2s;
+        }
+
+        .ppt-case-uploader .btn-remove:hover {
+            background: #fef2f2;
+        }
+
+        .ppt-case-uploader .form-actions {
+            display: flex;
+            gap: 12px;
+            justify-content: flex-end;
+            margin-top: 20px;
+        }
+
+        .ppt-case-uploader .btn-save {
+            padding: 10px 20px;
+            background: #3b82f6;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: background 0.2s;
+        }
+
+        .ppt-case-uploader .btn-save:hover:not(:disabled) {
+            background: #2563eb;
+        }
+
+        .ppt-case-uploader .btn-save:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .ppt-case-uploader .uploader-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+            padding: 16px 24px;
+            border-top: 1px solid #e5e7eb;
+            background: #f9fafb;
+        }
+
+        .ppt-case-uploader .btn-cancel {
+            padding: 10px 20px;
+            background: white;
+            color: #374151;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+
+        .ppt-case-uploader .btn-cancel:hover {
+            background: #f9fafb;
+            border-color: #9ca3af;
+        }
+
+        .ppt-case-uploader .btn-confirm {
+            padding: 10px 20px;
+            background: #3b82f6;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: background 0.2s;
+        }
+
+        .ppt-case-uploader .btn-confirm:hover:not(:disabled) {
+            background: #2563eb;
+        }
+
+        .ppt-case-uploader .btn-confirm:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .ppt-case-uploader .slides-preview {
+            margin-top: 16px;
+            padding: 16px;
+            background: #f9fafb;
+            border-radius: 8px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .ppt-case-uploader .slides-preview h4 {
+            margin: 0 0 12px;
+            font-size: 14px;
+            font-weight: 600;
+            color: #111827;
+        }
+
+        .ppt-case-uploader .slides-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .ppt-case-uploader .slide-item {
+            padding: 10px 12px;
+            background: white;
+            border: 1px solid #e5e7eb;
+            border-radius: 6px;
+            font-size: 13px;
+            color: #374151;
+        }
+
+        .ppt-case-uploader .slide-item .slide-title {
+            font-weight: 500;
+            margin-bottom: 4px;
+        }
+
+        .ppt-case-uploader .slide-item .slide-content {
+            color: #6b7280;
+            font-size: 12px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <div id="app" v-cloak>
+        <!-- 顶部导航栏 -->
+        <header class="bg-white shadow-sm border-b border-gray-200 sticky top-0 z-50">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex justify-between items-center h-16">
+                    <div class="flex items-center">
+                        <i class="fas fa-city text-blue-600 text-2xl mr-3"></i>
+                        <h1 class="text-xl font-bold text-gray-900">智慧城市方案设计智能体系统</h1>
+                    </div>
+                    <div class="flex items-center space-x-4">
+                        <span v-if="currentProjectName" class="text-sm text-gray-600">
+                            <i class="fas fa-folder mr-1"></i>{{ currentProjectName }}
+                        </span>
+                        <!-- 服务状态指示器 -->
+                        <div class="flex items-center space-x-1 text-sm cursor-pointer" @click="showApiConfig = true" title="点击查看服务状态">
+                            <span v-if="hasOfflineServices" class="text-orange-600">
+                                <i class="fas fa-exclamation-triangle"></i>
+                            </span>
+                            <span v-else class="text-green-600">
+                                <i class="fas fa-check-circle"></i>
+                            </span>
+                            <span class="text-gray-600">服务</span>
+                        </div>
+                        <button @click="openLogViewer" class="text-sm px-3 py-1 bg-purple-100 text-purple-700 rounded-md hover:bg-purple-200" title="查看数据链日志">
+                            <i class="fas fa-file-alt mr-1"></i>日志
+                        </button>
+                        <button @click="showApiConfig = true" class="text-gray-500 hover:text-gray-700">
+                            <i class="fas fa-cog"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- 主内容区域 -->
+        <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <!-- 8阶段进度指示器 -->
+            <div class="bg-white rounded-lg shadow mb-8 p-6">
+                <div class="flex items-center justify-between">
+                    <div v-for="(stage, index) in stages" :key="index"
+                         class="flex-1 flex items-center cursor-pointer"
+                         @click="canNavigateToStage(index) && navigateToStage(index)">
+                        <!-- 阶段圆圈 -->
+                        <div class="flex flex-col items-center"
+                             :class="{'opacity-50 cursor-not-allowed': !canNavigateToStage(index)}">
+                            <div class="w-10 h-10 rounded-full flex items-center justify-center text-sm font-medium transition-colors"
+                                 :class="getStageClass(index)">
+                                <i v-if="stage.status === 'completed'" class="fas fa-check"></i>
+                                <span v-else>{{ index + 1 }}</span>
+                            </div>
+                            <span class="text-xs mt-2 text-center max-w-[100px]"
+                                  :class="currentStage === index ? 'text-blue-600 font-medium' : 'text-gray-500'">
+                                {{ stage.name }}
+                            </span>
+                        </div>
+                        <!-- 连接线 -->
+                        <div v-if="index < stages.length - 1" class="flex-1 h-1 mx-2 rounded"
+                             :class="index < currentStage ? 'bg-blue-500' : 'bg-gray-200'">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 阶段内容区域 -->
+            <transition name="fade" mode="out-in">
+                <!-- 阶段1: 项目初始化 -->
+                <div v-if="currentStage === 0" key="stage0" class="bg-white rounded-lg shadow p-8">
+                    <stage-initialization
+                        :project-data="projectData"
+                        @next="handleStageComplete"
+                    ></stage-initialization>
+                </div>
+
+                <!-- 阶段2: 资料收集 -->
+                <div v-else-if="currentStage === 1" key="stage1" class="bg-white rounded-lg shadow p-8">
+                    <stage-data-collection
+                        :project-data="projectData"
+                        @next="handleStageComplete"
+                        @back="currentStage--"
+                    ></stage-data-collection>
+                </div>
+
+                <!-- 阶段3: 需求分析 -->
+                <div v-else-if="currentStage === 2" key="stage2" class="bg-white rounded-lg shadow p-8">
+                    <stage-requirement-analysis
+                        :project-data="projectData"
+                        @next="handleStageComplete"
+                        @back="currentStage--"
+                    ></stage-requirement-analysis>
+                </div>
+
+                <!-- 阶段4: 方案设计 -->
+                <div v-else-if="currentStage === 3" key="stage3" class="bg-white rounded-lg shadow p-8">
+                    <stage-solution-design
+                        :project-data="projectData"
+                        @next="handleStageComplete"
+                        @back="currentStage--"
+                    ></stage-solution-design>
+                </div>
+
+                <!-- 阶段5: 大纲生成 -->
+                <div v-else-if="currentStage === 4" key="stage4" class="bg-white rounded-lg shadow p-8">
+                    <stage-outline-generation
+                        :project-data="projectData"
+                        @next="handleStageComplete"
+                        @back="currentStage--"
+                    ></stage-outline-generation>
+                </div>
+
+                <!-- 阶段6: 细节撰写 -->
+                <div v-else-if="currentStage === 5" key="stage5" class="bg-white rounded-lg shadow p-8">
+                    <stage-detail-writing
+                        :project-data="projectData"
+                        @next="handleStageComplete"
+                        @back="currentStage--"
+                    ></stage-detail-writing>
+                </div>
+
+                <!-- 阶段7: PPT生成 -->
+                <div v-else-if="currentStage === 6" key="stage6" class="bg-white rounded-lg shadow p-8">
+                    <stage-ppt-generation
+                        :project-data="projectData"
+                        @next="handleStageComplete"
+                        @back="currentStage--"
+                    ></stage-ppt-generation>
+                </div>
+
+                <!-- 阶段8: 最终输出 -->
+                <div v-else-if="currentStage === 7" key="stage7" class="bg-white rounded-lg shadow p-8">
+                    <stage-final-output
+                        :project-data="projectData"
+                        @complete="handleProjectComplete"
+                        @back="currentStage--"
+                    ></stage-final-output>
+                </div>
+            </transition>
+        </main>
+
+        <!-- API配置弹窗 -->
+        <div v-if="showApiConfig" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+            <div class="bg-white rounded-lg p-6 max-w-lg w-full mx-4 max-h-[90vh] overflow-y-auto">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-lg font-semibold">API配置</h3>
+                    <button @click="checkAllServices" class="text-sm px-3 py-1 bg-blue-100 text-blue-700 rounded-md hover:bg-blue-200">
+                        <i class="fas fa-sync-alt mr-1"></i>检查服务
+                    </button>
+                </div>
+
+                <!-- 服务状态监控 -->
+                <div class="mb-4 p-3 bg-gray-50 rounded-lg border border-gray-200">
+                    <h4 class="text-sm font-semibold text-gray-700 mb-2">
+                        <i class="fas fa-server mr-1"></i>服务状态
+                    </h4>
+                    <div class="space-y-2">
+                        <!-- 后端服务 -->
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm text-gray-600">后端服务</span>
+                            <div class="flex items-center space-x-2">
+                                <span class="text-xs text-gray-500">:4000</span>
+                                <span v-if="serviceStatus.backend.checking" class="text-xs text-yellow-600">
+                                    <i class="fas fa-spinner fa-spin mr-1"></i>检查中
+                                </span>
+                                <span v-else-if="serviceStatus.backend.online" class="text-xs text-green-600">
+                                    <i class="fas fa-check-circle mr-1"></i>在线
+                                </span>
+                                <span v-else class="text-xs text-red-600">
+                                    <i class="fas fa-times-circle mr-1"></i>离线
+                                </span>
+                            </div>
+                        </div>
+                        <!-- 搜索代理服务 -->
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm text-gray-600">搜索代理</span>
+                            <div class="flex items-center space-x-2">
+                                <span class="text-xs text-gray-500">:3000</span>
+                                <span v-if="serviceStatus.search.checking" class="text-xs text-yellow-600">
+                                    <i class="fas fa-spinner fa-spin mr-1"></i>检查中
+                                </span>
+                                <span v-else-if="serviceStatus.search.online" class="text-xs text-green-600">
+                                    <i class="fas fa-check-circle mr-1"></i>在线
+                                </span>
+                                <span v-else class="text-xs text-red-600">
+                                    <i class="fas fa-times-circle mr-1"></i>离线
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                    <p v-if="hasOfflineServices" class="mt-2 text-xs text-orange-600">
+                        <i class="fas fa-exclamation-triangle mr-1"></i>
+                        检测到服务离线，请使用 start-all.bat 启动所有服务
+                    </p>
+                </div>
+
+                <div class="space-y-4">
+                    <!-- API提供商选择 -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">API提供商</label>
+                        <select v-model="apiProvider" @change="handleProviderChange"
+                                class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="claude">Claude (Anthropic)</option>
+                            <option value="glm">智谱 GLM (官方API)</option>
+                            <option value="glmAnthropic">智谱 GLM-4.7 (Anthropic兼容)</option>
+                            <option value="openai">OpenAI (GPT)</option>
+                            <option value="deepseek">DeepSeek</option>
+                            <option value="custom">自定义</option>
+                        </select>
+                        <!-- 显示当前Base URL -->
+                        <p v-if="apiProvider !== 'custom'" class="text-xs text-gray-500 mt-1">
+                            API URL: {{ APIProviders[apiProvider]?.baseUrl || 'N/A' }}
+                        </p>
+                    </div>
+
+                    <!-- API Key -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">API Key</label>
+                        <input type="password" v-model="apiKey"
+                               class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                               :placeholder="getApiKeyPlaceholder()">
+                    </div>
+
+                    <!-- API Base URL -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">API Base URL {{ apiProvider === 'custom' ? '' : '(可选)' }}</label>
+                        <input type="text" v-model="apiBaseUrl"
+                               :disabled="apiProvider !== 'custom'"
+                               class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100 disabled:cursor-not-allowed"
+                               :placeholder="getBaseUrlPlaceholder()">
+                    </div>
+
+                    <!-- 模型选择 -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">模型 {{ apiProvider === 'custom' ? '' : '(可选)' }}</label>
+                        <select v-model="apiModel"
+                                :disabled="apiProvider === 'custom'"
+                                class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100 disabled:cursor-not-allowed">
+                            <option v-for="model in getAvailableModels()" :key="model.value" :value="model.value">
+                                {{ model.label }}
+                            </option>
+                        </select>
+                    </div>
+
+                    <!-- 高级设置分隔线 -->
+                    <hr class="my-4 border-gray-300">
+
+                    <!-- 高级设置 -->
+                    <div>
+                        <button type="button" @click="showAdvancedSettings = !showAdvancedSettings"
+                                class="w-full flex items-center justify-between px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 rounded-md transition-colors">
+                            <span>
+                                <i class="fas fa-cog mr-2"></i>高级设置
+                            </span>
+                            <i class="fas" :class="showAdvancedSettings ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
+                        </button>
+
+                        <div v-show="showAdvancedSettings" class="mt-3 space-y-4">
+                            <!-- 后端服务器地址 -->
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">
+                                    <i class="fas fa-server mr-1"></i>后端服务器地址
+                                </label>
+                                <input type="text" v-model="backendBaseUrl"
+                                       class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                       placeholder="http://localhost:4000">
+                                <p class="mt-1 text-xs text-gray-500">
+                                    <i class="fas fa-info-circle mr-1"></i>
+                                    仅在跨域部署时需要修改（前后端不在同一域名）。默认使用当前页面地址。
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 搜索服务配置分隔线 -->
+                    <hr class="my-4 border-gray-300">
+
+                    <!-- 搜索服务标题 -->
+                    <h4 class="text-sm font-semibold text-gray-900 mb-3">
+                        <i class="fas fa-search mr-1"></i>网络搜索服务配置
+                    </h4>
+
+                    <!-- 搜索提供商选择 -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">搜索服务提供商</label>
+                        <select v-model="searchProvider" @change="handleSearchProviderChange"
+                                class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="none">不使用搜索（仅AI知识库）</option>
+                            <option value="wikipedia">Wikipedia (免费，无需API Key)</option>
+                            <option value="baidu">百度搜索 API</option>
+                            <option value="bing">Bing Web Search API</option>
+                            <option value="google">Google Custom Search API</option>
+                            <option value="custom">自定义搜索API</option>
+                        </select>
+                    </div>
+
+                    <!-- 搜索API Key (Wikipedia不需要) -->
+                    <div v-if="searchProvider !== 'none' && searchProvider !== 'wikipedia'">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">搜索API Key</label>
+                        <input type="password" v-model="searchApiKey"
+                               class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                               :placeholder="getSearchApiKeyPlaceholder()">
+                    </div>
+
+                    <!-- Google搜索引擎ID（仅Google） -->
+                    <div v-if="searchProvider === 'google'">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">搜索引擎ID (CX)</label>
+                        <input type="text" v-model="googleSearchEngineId"
+                               class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                               placeholder="您的Google自定义搜索引擎ID">
+                        <p class="text-xs text-gray-500 mt-1">需要在 <a href="https://programmablesearchengine.google.com/" target="_blank" class="text-blue-600 hover:underline">Google Programmable Search Engine</a> 中创建</p>
+                    </div>
+
+                    <!-- 自定义搜索端点（仅自定义） -->
+                    <div v-if="searchProvider === 'custom'">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">自定义API端点</label>
+                        <input type="text" v-model="searchEndpoint"
+                               class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                               placeholder="http://localhost:3000/api/search">
+                    </div>
+
+                    <!-- 搜索服务测试按钮 -->
+                    <div v-if="searchProvider !== 'none'" class="mt-4 p-4 bg-gray-50 rounded-md border border-gray-200">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center">
+                                <i class="fas fa-search text-gray-600 mr-2"></i>
+                                <span class="text-sm font-medium text-gray-700">测试搜索服务</span>
+                            </div>
+                            <button @click="testSearchService" :disabled="testingSearchService"
+                                    class="px-4 py-2 bg-green-600 text-white text-sm rounded-md hover:bg-green-700 disabled:bg-gray-400 disabled:cursor-not-allowed">
+                                <i v-if="!testingSearchService" class="fas fa-vial mr-1"></i>
+                                <i v-else class="fas fa-spinner fa-spin mr-1"></i>
+                                {{ testingSearchService ? '测试中...' : '测试搜索' }}
+                            </button>
+                        </div>
+                        <p v-if="searchTestResult" class="mt-2 text-sm" :class="searchTestSuccess ? 'text-green-600' : 'text-red-600'">
+                            <i :class="searchTestSuccess ? 'fas fa-check-circle' : 'fas fa-exclamation-circle'" class="mr-1"></i>
+                            {{ searchTestResult }}
+                        </p>
+                    </div>
+
+                    <!-- AI配置说明 -->
+                    <div class="bg-blue-50 border border-blue-200 rounded-md p-3">
+                        <div class="flex">
+                            <i class="fas fa-info-circle text-blue-600 mt-0.5 mr-2"></i>
+                            <div class="text-sm text-blue-800">
+                                <p class="font-medium mb-1">{{ getProviderTitle() }}</p>
+                                <p>{{ getProviderDescription() }}</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex justify-end space-x-3 mt-6">
+                    <button @click="testApiConfig" class="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700">
+                        <i class="fas fa-vial mr-2"></i>测试连接
+                    </button>
+                    <button @click="showApiConfig = false" class="px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-md">取消</button>
+                    <button @click="saveApiConfig" class="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700">保存</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 加载遮罩 -->
+        <div v-if="loading" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+            <div class="bg-white rounded-lg p-8 flex flex-col items-center">
+                <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mb-4"></div>
+                <p class="text-gray-700">{{ loadingMessage }}</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 引入JavaScript文件 -->
+    <script src="js/data-collection-enhanced.js?v=1769605195"></script>
+    <script src="js/requirement-analysis-enhanced.js?v=1769862000"></script>
+    <script src="js/detail-writing-enhanced.js?v=1769605195"></script>
+    <script src="js/outline-generation-enhanced.js?v=1769605195"></script>
+    <script src="js/knowledge-base.js?v=1769605195"></script>
+
+    <!-- Agent系统 - 使用后端API版本 -->
+    <script src="js/agents/DataChainLogger.js?v=1769605195"></script>
+    <script src="js/DataFlowTracker.js?v=1770000001"></script>
+    <script src="js/agents/BaseAgent.js?v=1769605195"></script>
+    <script src="js/agents/DataCollectionAgent-backend.js?v=1769880000"></script>
+    <script src="js/agents/RequirementAnalysisAgent-backend.js?v=1769880000"></script>
+    <script src="js/agents/SolutionDesignAgent-backend.js?v=1769880000"></script>
+    <script src="js/agents/OutlineGenerationAgent-backend.js?v=1769880000"></script>
+    <script src="js/agents/DetailWritingAgent-backend.js?v=1769880000"></script>
+    <script src="js/agents/PPTGenerationAgent-backend.js?v=1769880000"></script>
+    <script src="js/agents/AgentOrchestrator.js?v=1769605195"></script>
+    <script src="js/agents/DataChainVisualization.js?v=1769605195"></script>
+    <script src="js/agents/loader.js?v=1769605195"></script>
+
+    <!-- PPT生成相关 -->
+    <script src="js/ppt/utils/PPTUtils.js?v=1770300201"></script>
+    <script src="js/ppt/utils/StyleMapper.js?v=1770300201"></script>
+    <script src="js/ppt/analyzers/CaseAnalyzer.js?v=1770300201"></script>
+    <script src="js/ppt/templates/TemplateLibrary.js?v=1770300201"></script>
+    <script src="js/ppt/templates/CaseLibrary.js?v=1770300201"></script>
+    <script src="js/ppt/engines/FrontendPPTEngine.js?v=1770300201"></script>
+    <script src="js/ppt/engines/HTMLPPTEngine.js?v=1770402040"></script>
+    <script src="js/ppt/PPTGenerationManager.js?v=1770300201"></script>
+
+    <!-- PPT组件 -->
+    <script src="components/PPTCaseUploader.vue?v=1770500001"></script>
+    <script src="components/PPTCaseSelector.vue?v=1770500001"></script>
+    <script src="js/components/PPTEnhancedSelector.js?v=1770600001"></script>
+
+    <script src="js/app.js?v=1770402040"></script>
+    <script src="js/services/SearchService.js?v=1769738400"></script>
+    <script src="js/services/SearchServiceManager.js?v=1769626000"></script>
+
+    <!-- 数据监视器浮动按钮 -->
+    <div id="monitorButton" style="position: fixed; bottom: 20px; right: 20px; z-index: 9999;">
+        <button onclick="openDataMonitor()"
+                style="background: #4ec9b0; color: #1e1e1e; border: none; padding: 12px 20px; border-radius: 50px; cursor: pointer; font-weight: bold; box-shadow: 0 4px 12px rgba(78, 201, 176, 0.4); display: flex; align-items: center; gap: 8px;">
+            <span>🔍</span>
+            <span>数据监视器</span>
+        </button>
+    </div>
+
+    <script>
+        function openDataMonitor() {
+            const monitorWindow = window.open(
+                'debug-monitor.html',
+                'DataMonitor',
+                'width=1400,height=800,scrollbars=yes,resizable=yes'
+            );
+
+            if (monitorWindow) {
+                monitorWindow.focus();
+            } else {
+                alert('无法打开监视器窗口，请检查浏览器弹窗拦截设置。');
+            }
+        }
+
+        // 自动打开监视器（首次访问时）
+        if (!localStorage.getItem('monitorOpened')) {
+            localStorage.setItem('monitorOpened', 'true');
+            setTimeout(openDataMonitor, 2000);
+        }
+    </script>
+
+</body>
+</html>

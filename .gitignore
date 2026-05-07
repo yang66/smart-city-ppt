@@ -1,0 +1,26 @@
+echo "*.zip
+*.pptx" >> .gitignore
+echo "SmartCityPPT2.5.1.zip" >> .gitignore
+echo "*.zip" >> .gitignore
+# CC 临时文件
+tmpclaude-*
+# 环境变量
+.env
+.env.*
+# Python
+__pycache__/
+*.py[cod]
+*.pyc
+venv/
+.venv/
+# 上传文件夹
+uploads/
+# IDE
+.vscode/
+.idea/
+# 系统文件
+.DS_Store
+Thumbs.db
+# 日志
+*.log
+nul

@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数据链日志查看器</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Vue 3 -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+
+    <!-- 图标库 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        .log-entry {
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 12px;
+            padding: 8px 12px;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        .log-entry:hover {
+            background-color: #f9f9f9;
+        }
+        pre {
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+    </style>
+</head>
+<body class="bg-gray-100">
+    <div id="app" v-cloak>
+        <div class="container mx-auto px-4 py-8 max-w-7xl">
+
+            <!-- 标题栏 -->
+            <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h1 class="text-2xl font-bold text-gray-900 mb-2">
+                            <i class="fas fa-file-alt text-blue-600 mr-2"></i>
+                            数据链日志查看器
+                        </h1>
+                        <p class="text-gray-600">查看和下载Agent执行的详细日志</p>
+                    </div>
+                    <div class="flex space-x-2">
+                        <button @click="loadLogs"
+                                class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+                            <i class="fas fa-sync-alt mr-2"></i>刷新
+                        </button>
+                        <button @click="downloadJson"
+                                class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700">
+                            <i class="fas fa-download mr-2"></i>下载JSON
+                        </button>
+                        <button @click="downloadMarkdown"
+                                class="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700">
+                            <i class="fas fa-download mr-2"></i>下载MD
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 会话信息 -->
+            <div v-if="logger" class="bg-white rounded-lg shadow-md p-6 mb-6">
+                <h2 class="text-lg font-semibold mb-4">
+                    <i class="fas fa-info-circle text-blue-600 mr-2"></i>
+                    会话信息
+                </h2>
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <div class="bg-blue-50 rounded-lg p-4">
+                        <div class="text-sm text-blue-600 mb-1">会话ID</div>
+                        <div class="text-sm font-mono text-blue-800 truncate">
+                            {{ logger.sessionId }}
+                        </div>
+                    </div>
+                    <div class="bg-green-50 rounded-lg p-4">
+                        <div class="text-sm text-green-600 mb-1">开始时间</div>
+                        <div class="text-sm font-medium text-green-800">
+                            {{ formatTime(logger.startTime) }}
+                        </div>
+                    </div>
+                    <div class="bg-purple-50 rounded-lg p-4">
+                        <div class="text-sm text-purple-600 mb-1">日志数量</div>
+                        <div class="text-lg font-bold text-purple-800">
+                            {{ logger.logs.length }}
+                        </div>
+                    </div>
+                    <div class="bg-orange-50 rounded-lg p-4">
+                        <div class="text-sm text-orange-600 mb-1">耗时</div>
+                        <div class="text-lg font-bold text-orange-800">
+                            {{ calculateDuration() }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 统计信息 -->
+            <div v-if="logger" class="bg-white rounded-lg shadow-md p-6 mb-6">
+                <h2 class="text-lg font-semibold mb-4">
+                    <i class="fas fa-chart-bar text-green-600 mr-2"></i>
+                    执行统计
+                </h2>
+                <div class="grid grid-cols-2 md:grid-cols-5 gap-4">
+                    <div class="text-center">
+                        <div class="text-2xl font-bold text-blue-600">{{ stats.agentCalls }}</div>
+                        <div class="text-xs text-gray-600">Agent调用</div>
+                    </div>
+                    <div class="text-center">
+                        <div class="text-2xl font-bold text-green-600">{{ stats.dataFlows }}</div>
+                        <div class="text-xs text-gray-600">数据流转</div>
+                    </div>
+                    <div class="text-center">
+                        <div class="text-2xl font-bold text-purple-600">{{ stats.apiCalls }}</div>
+                        <div class="text-xs text-gray-600">API调用</div>
+                    </div>
+                    <div class="text-center">
+                        <div class="text-2xl font-bold text-yellow-600">{{ stats.snapshots }}</div>
+                        <div class="text-xs text-gray-600">数据快照</div>
+                    </div>
+                    <div class="text-center">
+                        <div class="text-2xl font-bold text-red-600">{{ stats.errors }}</div>
+                        <div class="text-xs text-gray-600">错误</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 过滤器 -->
+            <div v-if="logger" class="bg-white rounded-lg shadow-md p-6 mb-6">
+                <h2 class="text-lg font-semibold mb-4">
+                    <i class="fas fa-filter text-purple-600 mr-2"></i>
+                    日志过滤
+                </h2>
+                <div class="flex flex-wrap gap-2">
+                    <button v-for="filter in filters" :key="filter.type"
+                            @click="toggleFilter(filter.type)"
+                            :class="activeFilters.includes(filter.type) ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-700'"
+                            class="px-3 py-1 rounded-full text-sm">
+                        {{ filter.icon }} {{ filter.label }} ({{ filter.count }})
+                    </button>
+                </div>
+            </div>
+
+            <!-- 日志列表 -->
+            <div v-if="logger" class="bg-white rounded-lg shadow-md p-6">
+                <h2 class="text-lg font-semibold mb-4">
+                    <i class="fas fa-list text-gray-600 mr-2"></i>
+                    日志详情 ({{ filteredLogs.length }} 条)
+                </h2>
+                <div class="bg-gray-900 rounded-lg overflow-hidden">
+                    <div class="max-h-screen overflow-y-auto">
+                        <div v-if="filteredLogs.length === 0" class="text-gray-500 text-center py-8">
+                            暂无符合条件的日志
+                        </div>
+                        <div v-for="(log, index) in filteredLogs" :key="index"
+                             class="log-entry"
+                             :style="{ borderLeft: `4px solid ${getLogColor(log.type)}` }">
+                            <div class="flex items-start justify-between mb-1">
+                                <span class="font-mono text-xs text-gray-400">{{ formatTimestamp(log.timestamp) }}</span>
+                                <span class="px-2 py-0.5 rounded text-xs"
+                                      :style="{ backgroundColor: getLogColor(log.type) + '20', color: getLogColor(log.type) }">
+                                    {{ log.type }}
+                                </span>
+                            </div>
+                            <div class="text-gray-300">
+                                <span v-if="log.type === 'AGENT_START'">
+                                    <span class="text-yellow-400">🚀</span> 开始执行 <strong class="text-white">{{ log.agentName }}</strong>
+                                    <span class="text-gray-500 ml-2">{{ log.phase }}</span>
+                                </span>
+                                <span v-else-if="log.type === 'AGENT_END'">
+                                    <span class="text-green-400">✅</span> 完成执行 <strong class="text-white">{{ log.agentName }}</strong>
+                                    <span class="text-gray-500 ml-2">{{ log.executionTime }}ms</span>
+                                </span>
+                                <span v-else-if="log.type === 'DATA_FLOW'">
+                                    <span class="text-blue-400">📊</span> 数据流转
+                                    <strong class="text-yellow-300">{{ log.from }}</strong> →
+                                    <strong class="text-green-300">{{ log.to }}</strong>
+                                    <span class="text-gray-500 ml-2">({{ log.dataKey }})</span>
+                                </span>
+                                <span v-else-if="log.type === 'DATA_CHAIN_SNAPSHOT'">
+                                    <span class="text-purple-400">📸</span> 数据快照
+                                    <strong class="text-white">{{ log.stage }}</strong>
+                                </span>
+                                <span v-else-if="log.type === 'API_CALL'">
+                                    <span class="text-cyan-400">🔌</span> API调用
+                                    <strong class="text-white">{{ log.agentName }}</strong>
+                                </span>
+                                <span v-else-if="log.type === 'ERROR'">
+                                    <span class="text-red-400">❌</span> 错误
+                                    <strong class="text-red-300">{{ log.errorMessage }}</strong>
+                                </span>
+                                <span v-else>
+                                    {{ JSON.stringify(log) }}
+                                </span>
+                            </div>
+                            <!-- 详细信息（可展开） -->
+                            <div v-if="expandedLogs.includes(index)" class="mt-2 pl-4 border-l-2 border-gray-700">
+                                <pre class="text-xs text-gray-400 overflow-x-auto">{{ JSON.stringify(log, null, 2) }}</pre>
+                            </div>
+                            <button @click="toggleExpand(index)"
+                                    class="mt-1 text-xs text-blue-400 hover:text-blue-300">
+                                {{ expandedLogs.includes(index) ? '▼ 收起' : '▶ 展开' }}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 无日志提示 -->
+            <div v-if="!logger" class="bg-white rounded-lg shadow-md p-12 text-center">
+                <i class="fas fa-inbox text-6xl text-gray-300 mb-4"></i>
+                <p class="text-gray-500 text-lg">暂无日志记录</p>
+                <p class="text-gray-400 text-sm mt-2">请先执行Agent工作流以生成日志</p>
+            </div>
+
+        </div>
+    </div>
+
+    <script src="js/agents/DataChainLogger.js"></script>
+    <script>
+        const { createApp } = Vue;
+
+        createApp({
+            data() {
+                return {
+                    logger: null,
+                    expandedLogs: [],
+                    activeFilters: ['AGENT_START', 'AGENT_END', 'DATA_FLOW', 'DATA_CHAIN_SNAPSHOT', 'API_CALL', 'ERROR']
+                };
+            },
+            computed: {
+                filters() {
+                    if (!this.logger) return [];
+
+                    const types = {};
+                    this.logger.logs.forEach(log => {
+                        types[log.type] = (types[log.type] || 0) + 1;
+                    });
+
+                    const labels = {
+                        'AGENT_START': { icon: '🚀', label: 'Agent开始' },
+                        'AGENT_END': { icon: '✅', label: 'Agent结束' },
+                        'DATA_FLOW': { icon: '📊', label: '数据流转' },
+                        'DATA_CHAIN_SNAPSHOT': { icon: '📸', label: '数据快照' },
+                        'API_CALL': { icon: '🔌', label: 'API调用' },
+                        'ERROR': { icon: '❌', label: '错误' }
+                    };
+
+                    return Object.keys(types).map(type => ({
+                        type,
+                        ...labels[type],
+                        count: types[type]
+                    }));
+                },
+                filteredLogs() {
+                    if (!this.logger) return [];
+                    return this.logger.logs.filter(log => this.activeFilters.includes(log.type));
+                },
+                stats() {
+                    if (!this.logger) {
+                        return { agentCalls: 0, dataFlows: 0, apiCalls: 0, snapshots: 0, errors: 0 };
+                    }
+
+                    return {
+                        agentCalls: this.logger.logs.filter(l => l.type === 'AGENT_START').length,
+                        dataFlows: this.logger.logs.filter(l => l.type === 'DATA_FLOW').length,
+                        apiCalls: this.logger.logs.filter(l => l.type === 'API_CALL').length,
+                        snapshots: this.logger.logs.filter(l => l.type === 'DATA_CHAIN_SNAPSHOT').length,
+                        errors: this.logger.logs.filter(l => l.type === 'ERROR').length
+                    };
+                }
+            },
+            mounted() {
+                this.loadLogs();
+                // 自动刷新
+                setInterval(() => {
+                    this.loadLogs();
+                }, 5000);
+            },
+            methods: {
+                loadLogs() {
+                    console.log('📂 加载数据链日志...');
+
+                    // 优先从localStorage加载
+                    const savedLogger = localStorage.getItem('dataChainLogger');
+                    if (savedLogger) {
+                        try {
+                            const loggerData = JSON.parse(savedLogger);
+                            // 重建DataChainLogger对象
+                            this.logger = {
+                                sessionId: loggerData.sessionId,
+                                startTime: new Date(loggerData.startTime),
+                                logs: loggerData.logs
+                            };
+                            console.log('✅ 从localStorage加载日志成功');
+                            console.log('  - 日志数量:', this.logger.logs.length);
+                            return;
+                        } catch (e) {
+                            console.error('❌ 解析logger数据失败:', e);
+                        }
+                    }
+
+                    // 备用：从window.lastLogger加载
+                    if (window.lastLogger) {
+                        this.logger = window.lastLogger;
+                        console.log('✅ 从window.lastLogger加载日志');
+                        return;
+                    }
+
+                    console.warn('⚠️ 未找到日志数据');
+                },
+                toggleFilter(type) {
+                    const index = this.activeFilters.indexOf(type);
+                    if (index > -1) {
+                        this.activeFilters.splice(index, 1);
+                    } else {
+                        this.activeFilters.push(type);
+                    }
+                },
+                toggleExpand(index) {
+                    const idx = this.expandedLogs.indexOf(index);
+                    if (idx > -1) {
+                        this.expandedLogs.splice(idx, 1);
+                    } else {
+                        this.expandedLogs.push(index);
+                    }
+                },
+                formatTimestamp(timestamp) {
+                    return new Date(timestamp).toLocaleString('zh-CN');
+                },
+                formatTime(date) {
+                    if (!date) return '-';
+                    return new Date(date).toLocaleString('zh-CN');
+                },
+                calculateDuration() {
+                    if (!this.logger || !this.logger.startTime) return '-';
+                    const duration = Date.now() - new Date(this.logger.startTime).getTime();
+                    return this.formatDuration(duration);
+                },
+                formatDuration(ms) {
+                    const seconds = Math.floor(ms / 1000);
+                    const minutes = Math.floor(seconds / 60);
+                    const hours = Math.floor(minutes / 60);
+
+                    if (hours > 0) {
+                        return `${hours}h ${minutes % 60}m ${seconds % 60}s`;
+                    } else if (minutes > 0) {
+                        return `${minutes}m ${seconds % 60}s`;
+                    } else {
+                        return `${seconds}s`;
+                    }
+                },
+                getLogColor(type) {
+                    const colors = {
+                        'AGENT_START': '#FBBF24',
+                        'AGENT_END': '#34D399',
+                        'DATA_FLOW': '#60A5FA',
+                        'DATA_CHAIN_SNAPSHOT': '#A78BFA',
+                        'API_CALL': '#22D3EE',
+                        'ERROR': '#F87171'
+                    };
+                    return colors[type] || '#9CA3AF';
+                },
+                downloadJson() {
+                    if (!this.logger) {
+                        alert('没有可下载的日志');
+                        return;
+                    }
+                    this.logger.downloadLog('json');
+                },
+                downloadMarkdown() {
+                    if (!this.logger) {
+                        alert('没有可下载的日志');
+                        return;
+                    }
+                    this.logger.downloadLog('md');
+                }
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>

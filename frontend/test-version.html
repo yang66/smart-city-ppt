@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>版本测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .test-result {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 5px;
+        }
+        .success {
+            background-color: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+        }
+        .error {
+            background-color: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+        }
+        .info {
+            background-color: #d1ecf1;
+            border: 1px solid #bee5eb;
+            color: #0c5460;
+        }
+        code {
+            background-color: #f5f5f5;
+            padding: 2px 5px;
+            border-radius: 3px;
+            font-family: monospace;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔍 版本测试页面</h1>
+    <p>此页面用于验证浏览器是否加载了最新版本的文件</p>
+
+    <div id="results"></div>
+
+    <script src="js/requirement-analysis-enhanced.js?v=1769605195"></script>
+    <script>
+        const results = document.getElementById('results');
+
+        function addResult(message, type) {
+            const div = document.createElement('div');
+            div.className = `test-result ${type}`;
+            div.innerHTML = message;
+            results.appendChild(div);
+        }
+
+        // 测试1: 检查Vue是否加载
+        if (typeof Vue !== 'undefined') {
+            addResult('✅ Vue 3 已加载', 'success');
+        } else {
+            addResult('❌ Vue 3 未加载', 'error');
+        }
+
+        // 测试2: 检查BaseAgent是否加载
+        if (typeof BaseAgent !== 'undefined') {
+            addResult('✅ BaseAgent 已加载', 'success');
+        } else {
+            addResult('❌ BaseAgent 未加载', 'error');
+        }
+
+        // 测试3: 检查RequirementAnalysisAgent是否加载
+        if (typeof RequirementAnalysisAgent !== 'undefined') {
+            addResult('✅ RequirementAnalysisAgent 已加载', 'success');
+        } else {
+            addResult('❌ RequirementAnalysisAgent 未加载', 'error');
+        }
+
+        // 测试4: 检查DataChainLogger是否加载
+        if (typeof DataChainLogger !== 'undefined') {
+            addResult('✅ DataChainLogger 已加载', 'success');
+        } else {
+            addResult('❌ DataChainLogger 未加载', 'error');
+        }
+
+        // 测试5: 检查当前URL参数
+        const urlParams = new URLSearchParams(window.location.search);
+        const version = urlParams.get('v');
+        if (version) {
+            addResult(`📌 URL版本参数: <code>${version}</code>`, 'info');
+        }
+
+        // 测试6: 显示当前时间戳
+        const now = new Date().getTime();
+        addResult(`🕐 当前时间戳: <code>${now}</code>`, 'info');
+
+        // 测试7: 检查文件版本号
+        addResult(`📄 请求的文件版本: <code>?v=1769605195</code>`, 'info');
+
+        // 测试8: 测试computed属性访问
+        addResult('<h3>Vue Computed属性测试</h3>', 'info');
+        setTimeout(() => {
+            const testApp = Vue.createApp({
+                data() {
+                    return {
+                        testValue: 'hello'
+                    };
+                },
+                computed: {
+                    testComputed() {
+                        return this.testValue + ' world';
+                    }
+                },
+                mounted() {
+                    try {
+                        // 测试computed属性访问方式
+                        const result1 = this.testComputed; // 正确方式
+                        addResult(`✅ 属性访问方式正确: <code>this.testComputed = "${result1}"</code>`, 'success');
+
+                        // 验证不是函数
+                        if (typeof this.testComputed === 'function') {
+                            addResult('❌ 错误：computed属性是function类型', 'error');
+                        } else {
+                            addResult('✅ 正确：computed属性不是function', 'success');
+                        }
+                    } catch (error) {
+                        addResult(`❌ 测试失败: ${error.message}`, 'error');
+                    }
+                }
+            });
+
+            testApp.mount('#results');
+        }, 100);
+    </script>
+</body>
+</html>

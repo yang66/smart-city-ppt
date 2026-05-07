@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>验证 PptxGenJS 安装</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .success { color: green; font-weight: bold; }
+        .error { color: red; font-weight: bold; }
+        .info { color: blue; }
+        pre { background: #f5f5f5; padding: 10px; border-radius: 5px; }
+    </style>
+</head>
+<body>
+    <h1>验证 PptxGenJS 本地文件</h1>
+    <div id="results"></div>
+
+    <script src="/libs/pptxgen.bundle.js"></script>
+    <script>
+        const results = document.getElementById('results');
+
+        function log(msg, type = 'info') {
+            const div = document.createElement('div');
+            div.className = type;
+            div.textContent = msg;
+            results.appendChild(div);
+        }
+
+        log('检查本地文件: /libs/pptxgen.bundle.js', 'info');
+
+        setTimeout(() => {
+            if (typeof window.PptxGenJS !== 'undefined') {
+                log('✅ 成功！PptxGenJS 已加载', 'success');
+                log('全局变量类型: ' + typeof window.PptxGenJS, 'success');
+
+                // 尝试创建实例
+                try {
+                    const pptx = new PptxGenJS();
+                    log('✅ 成功创建 PptxGenJS 实例', 'success');
+                    log('安装完成！现在可以使用 PPT 生成功能了', 'success');
+                } catch (e) {
+                    log('❌ 创建实例失败: ' + e.message, 'error');
+                }
+            } else {
+                log('❌ 失败！PptxGenJS 未加载', 'error');
+                log('请检查文件是否存在且完整', 'error');
+                log('文件应该位于: D:\\SmartCityPPT\\frontend\\libs\\pptxgen.bundle.js', 'info');
+                log('文件大小应该约为: 300-400 KB', 'info');
+
+                // 列出可能的问题
+                log('可能的原因:', 'info');
+                log('1. 文件路径错误', 'info');
+                log('2. 文件未保存完整', 'info');
+                log('3. 文件保存为 .txt 格式', 'info');
+            }
+        }, 500);
+    </script>
+</body>
+</html>

@@ -1,0 +1,1923 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PPT功能独立测试工具</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Microsoft YaHei', sans-serif;
+        }
+        .slide-item {
+            border-left: 3px solid #3b82f6;
+            transition: all 0.2s;
+        }
+        .slide-item:hover {
+            border-left-color: #1d4ed8;
+            background-color: #eff6ff;
+        }
+        .preview-frame {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .template-card {
+            transition: all 0.3s;
+        }
+        .template-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+        }
+        .template-card.selected {
+            ring: 2px;
+            ring-color: #3b82f6;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen">
+    <div id="app" class="container mx-auto px-4 py-8 max-w-7xl">
+        <!-- 标题 -->
+        <div class="text-center mb-8">
+            <h1 class="text-3xl font-bold text-gray-800 mb-2">
+                <i class="fas fa-file-powerpoint text-orange-500 mr-2"></i>
+                PPT功能独立测试工具
+            </h1>
+            <p class="text-gray-600">快速测试PPT生成功能，无需完整项目流程</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- 左侧：输入区域 -->
+            <div class="space-y-6">
+                <!-- 1. 内容输入 -->
+                <div class="bg-white rounded-lg shadow p-6">
+                    <h2 class="text-xl font-semibold text-gray-800 mb-4">
+                        <i class="fas fa-edit text-blue-500 mr-2"></i>步骤1: 输入PPT内容
+                    </h2>
+                    <p class="text-sm text-gray-500 mb-3">每行一个幻灯片标题，用"##"标记章节</p>
+                    <textarea id="contentInput" rows="12"
+                        class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        placeholder="示例格式：
+
+## 第一章 项目概述
+
+## 第二章 技术架构
+
+## 第三章 实施方案
+
+## 第四章 效益分析
+
+## 第五章 总结"></textarea>
+
+                    <button onclick="loadSampleContent()"
+                        class="mt-3 text-sm text-blue-600 hover:text-blue-800">
+                        <i class="fas fa-magic mr-1"></i>加载示例内容
+                    </button>
+                </div>
+
+                <!-- 2. 生成方式选择 -->
+                <div class="bg-white rounded-lg shadow p-6">
+                    <h2 class="text-xl font-semibold text-gray-800 mb-4">
+                        <i class="fas fa-cogs text-purple-500 mr-2"></i>步骤2: 选择生成方式
+                    </h2>
+
+                    <div class="space-y-3">
+                        <label class="flex items-start p-3 border rounded-lg cursor-pointer hover:bg-gray-50">
+                            <input type="radio" name="genMethod" value="upload" class="mt-1 mr-3">
+                            <div>
+                                <span class="font-medium text-gray-800">📤 上传参考PPT</span>
+                                <p class="text-sm text-gray-500">使用您自己的PPT模板，提取样式后生成</p>
+                            </div>
+                        </label>
+
+                        <label class="flex items-start p-3 border rounded-lg cursor-pointer hover:bg-gray-50">
+                            <input type="radio" name="genMethod" value="enhanced" checked class="mt-1 mr-3">
+                            <div>
+                                <span class="font-medium text-gray-800">增强模板生成</span>
+                                <p class="text-sm text-gray-500">4种专业模板 + 字体选择 + 自动图表</p>
+                            </div>
+                        </label>
+
+                        <label class="flex items-start p-3 border rounded-lg cursor-pointer hover:bg-gray-50">
+                            <input type="radio" name="genMethod" value="mcp" class="mt-1 mr-3">
+                            <div>
+                                <span class="font-medium text-gray-800">MCP Direct生成</span>
+                                <p class="text-sm text-gray-500">使用python-pptx直接生成（可靠）</p>
+                            </div>
+                        </label>
+
+                        <label class="flex items-start p-3 border rounded-lg cursor-pointer hover:bg-gray-50">
+                            <input type="radio" name="genMethod" value="mcp_server" class="mt-1 mr-3">
+                            <div>
+                                <span class="font-medium text-gray-800">MCP Server</span>
+                                <p class="text-sm text-green-600">✅ 25+专业PPT模板，需要MCP Server运行</p>
+                            </div>
+                        </label>
+                    </div>
+
+                    <!-- PPT尺寸选择 -->
+                    <div class="mt-4 pt-4 border-t">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                            <i class="fas fa-expand-arrows-alt text-blue-500 mr-1"></i>PPT尺寸（比例）
+                        </label>
+                        <select id="pptSizeSelect" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                            <option value="16:9">16:9 标准宽屏 (推荐) - 33.87×19.05cm</option>
+                            <option value="4:3">4:3 传统标准 - 25.4×19.05cm</option>
+                            <option value="16:10">16:10 笔记本 - 25.4×15.88cm</option>
+                            <option value="A4">A4 纸张 - 29.7×21cm</option>
+                            <option value="35mm">35mm 胶片 - 28.58×19.05cm</option>
+                        </select>
+                        <p class="text-xs text-gray-500 mt-1">💡 大多数现代显示器和投影仪使用16:9宽屏格式</p>
+                    </div>
+                </div>
+
+                <!-- 2.5 上传PPT文件（仅上传模式） -->
+                <div id="uploadSection" class="bg-white rounded-lg shadow p-6 hidden">
+                    <h2 class="text-xl font-semibold text-gray-800 mb-4">
+                        <i class="fas fa-upload text-teal-500 mr-2"></i>步骤2.5: 上传PPT模板
+                    </h2>
+                    <p class="text-sm text-gray-500 mb-4">上传后系统会自动分析样式，您的新PPT将保持相同的配色和字体</p>
+
+                    <!-- 文件上传区域 -->
+                    <div class="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center hover:border-blue-500 transition-colors">
+                        <input type="file" id="pptFileInput" accept=".pptx,.ppt" class="hidden" onchange="handleFileSelect(event)">
+                        <label for="pptFileInput" class="cursor-pointer">
+                            <i class="fas fa-cloud-upload-alt text-5xl text-gray-400 mb-4"></i>
+                            <p class="text-gray-600 mb-2">点击或拖拽上传PPT模板文件</p>
+                            <p class="text-sm text-gray-400">支持 .pptx, .ppt 格式，最大50MB</p>
+                        </label>
+                    </div>
+
+                    <!-- 上传的文件信息 -->
+                    <div id="fileInfo" class="mt-4 hidden">
+                        <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                            <div class="flex items-center justify-between mb-2">
+                                <div class="flex items-center">
+                                    <i class="fas fa-file-powerpoint text-blue-600 text-2xl mr-3"></i>
+                                    <div>
+                                        <p class="font-medium text-gray-800" id="fileName">filename.pptx</p>
+                                        <p class="text-sm text-gray-500" id="fileSize">0 KB</p>
+                                    </div>
+                                </div>
+                                <button onclick="clearFile()" class="text-red-500 hover:text-red-700">
+                                    <i class="fas fa-times"></i>
+                                </button>
+                            </div>
+                            <!-- 分析进度 -->
+                            <div id="analysisProgress" class="hidden">
+                                <div class="flex items-center text-blue-600 text-sm mt-2">
+                                    <i class="fas fa-spinner fa-spin mr-2"></i>
+                                    <span>正在分析模板样式...</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 识别的样式信息 -->
+                    <div id="extractedStyle" class="mt-4 hidden">
+                        <div class="bg-gradient-to-r from-green-50 to-teal-50 border border-green-200 rounded-lg p-5">
+                            <h4 class="font-semibold text-gray-800 mb-3 flex items-center">
+                                <i class="fas fa-check-circle text-green-600 mr-2"></i>
+                                已识别模板样式
+                            </h4>
+                            <div class="grid grid-cols-2 gap-3 text-sm">
+                                <div class="bg-white rounded p-2 shadow-sm">
+                                    <p class="text-gray-500">主色调</p>
+                                    <div class="flex items-center mt-1">
+                                        <div id="styleColorBox" class="w-6 h-6 rounded mr-2 border border-gray-300"></div>
+                                        <span id="styleColor" class="font-medium text-gray-800">--</span>
+                                    </div>
+                                </div>
+                                <div class="bg-white rounded p-2 shadow-sm">
+                                    <p class="text-gray-500">标题字体</p>
+                                    <p id="styleFont" class="font-medium text-gray-800 mt-1">--</p>
+                                </div>
+                                <div class="bg-white rounded p-2 shadow-sm">
+                                    <p class="text-gray-500">字号</p>
+                                    <p id="styleFontSize" class="font-medium text-gray-800 mt-1">--</p>
+                                </div>
+                                <div class="bg-white rounded p-2 shadow-sm">
+                                    <p class="text-gray-500">布局风格</p>
+                                    <p id="styleLayout" class="font-medium text-gray-800 mt-1">--</p>
+                                </div>
+                            </div>
+                            <div class="mt-3 text-xs text-gray-500">
+                                <i class="fas fa-info-circle mr-1"></i>
+                                新生成的PPT将自动应用这些样式
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 样式详细信息 -->
+                    <div id="styleDetails" class="mt-4 hidden">
+                        <div class="bg-gray-50 rounded-lg p-4">
+                            <h5 class="font-medium text-gray-800 mb-2 text-sm">主题配色方案</h5>
+                            <div id="themeColors" class="flex space-x-2">
+                                <!-- 颜色方块会动态生成 -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. 模板配置（仅增强模式和MCP Server模式） -->
+                <div id="templateConfig" class="bg-white rounded-lg shadow p-6">
+                    <h2 class="text-xl font-semibold text-gray-800 mb-4">
+                        <i class="fas fa-palette text-green-500 mr-2"></i>步骤3: 模板配置
+                    </h2>
+
+                    <!-- MCP Server模板选择 -->
+                    <div id="mcpServerTemplates" class="mb-4 hidden">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                            选择MCP Server模板 (25+专业模板)
+                        </label>
+                        <div id="mcpTemplateGrid" class="grid grid-cols-2 gap-3 max-h-64 overflow-y-auto">
+                            <div class="text-center text-gray-500 py-8">
+                                <i class="fas fa-spinner fa-spin text-2xl mb-2"></i>
+                                <p>正在加载模板列表...</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 自定义PPT模板上传 -->
+                    <div id="customPptTemplate" class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                            <i class="fas fa-file-powerpoint text-orange-500 mr-1"></i>自定义PPT模板
+                        </label>
+                        <div class="border-2 border-dashed border-gray-300 rounded-lg p-4 hover:border-orange-500 transition-colors">
+                            <input type="file" id="customPptFileInput" accept=".pptx" class="hidden" onchange="handleCustomPptUpload(event)">
+                            <label for="customPptFileInput" class="cursor-pointer block">
+                                <div class="text-center">
+                                    <i class="fas fa-cloud-upload-alt text-3xl text-gray-400 mb-2"></i>
+                                    <p class="text-sm text-gray-600">点击上传PPT模板文件</p>
+                                    <p class="text-xs text-gray-400 mt-1">支持 .pptx 格式，最大50MB</p>
+                                </div>
+                            </label>
+
+                            <!-- 上传后的模板信息 -->
+                            <div id="customPptInfo" class="mt-3 hidden">
+                                <div class="bg-green-50 border border-green-200 rounded-lg p-3">
+                                    <div class="flex items-center justify-between">
+                                        <div class="flex items-center">
+                                            <i class="fas fa-file-powerpoint text-orange-500 mr-2"></i>
+                                            <div>
+                                                <p id="customPptFileName" class="text-sm font-medium text-gray-800">template.pptx</p>
+                                                <p id="customPptSlideCount" class="text-xs text-gray-500">加载中...</p>
+                                            </div>
+                                        </div>
+                                        <button onclick="clearCustomPpt()" class="text-red-500 hover:text-red-700">
+                                            <i class="fas fa-times"></i>
+                                        </button>
+                                    </div>
+                                    <div class="mt-2 text-xs text-gray-500">
+                                        <i class="fas fa-info-circle mr-1"></i>
+                                        新PPT将使用此模板的布局和样式
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 增强模板选择 -->
+                    <div id="enhancedTemplates" class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">选择模板风格</label>
+                        <div id="templateGrid" class="grid grid-cols-2 gap-3">
+                            <!-- 模板选项将通过JS动态生成 -->
+                        </div>
+                    </div>
+
+                    <!-- 字体选择（仅增强模式） -->
+                    <div id="fontConfig" class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">选择字体</label>
+                        <select id="fontSelect" class="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                            <option value="microsoft_yahei">微软雅黑</option>
+                            <option value="simhei">黑体</option>
+                            <option value="kaiti">楷体</option>
+                            <option value="fangsong">仿宋</option>
+                        </select>
+                    </div>
+
+                    <!-- 图表选项（仅增强模式） -->
+                    <div id="chartConfig">
+                        <label class="flex items-center">
+                            <input type="checkbox" id="enableCharts" checked class="mr-2">
+                            <span class="text-sm text-gray-700">自动生成数据图表</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- 4. 生成按钮 -->
+                <div class="bg-white rounded-lg shadow p-6">
+                    <h2 class="text-xl font-semibold text-gray-800 mb-4">
+                        <i class="fas fa-play-circle text-red-500 mr-2"></i>步骤4: 生成PPT
+                    </h2>
+
+                    <!-- 输出格式选择 -->
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">选择输出格式（可多选）</label>
+                        <div class="space-y-2">
+                            <label class="flex items-center p-3 border rounded-lg cursor-pointer hover:bg-gray-50">
+                                <input type="checkbox" id="formatPPT" checked class="mr-3 w-4 h-4">
+                                <div>
+                                    <span class="font-medium text-gray-800">📊 PPT格式</span>
+                                    <p class="text-xs text-gray-500">可编辑的PowerPoint文件，用于演示和修改</p>
+                                </div>
+                            </label>
+
+                            <label class="flex items-center p-3 border rounded-lg cursor-pointer hover:bg-gray-50">
+                                <input type="checkbox" id="formatHTML" class="mr-3 w-4 h-4">
+                                <div>
+                                    <span class="font-medium text-gray-800">🌐 HTML格式</span>
+                                    <p class="text-xs text-gray-500">网页幻灯片，真实预览效果，便于分享</p>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="space-y-3">
+                        <button onclick="generatePreview()"
+                            class="w-full bg-blue-600 text-white py-3 px-6 rounded-lg hover:bg-blue-700 transition-colors">
+                            <i class="fas fa-eye mr-2"></i>生成预览
+                        </button>
+
+                        <button onclick="generateFinalPPT()"
+                            class="w-full bg-green-600 text-white py-3 px-6 rounded-lg hover:bg-green-700 transition-colors">
+                            <i class="fas fa-file-download mr-2"></i>生成并下载
+                        </button>
+                    </div>
+
+                    <!-- 状态显示 -->
+                    <div id="statusArea" class="mt-4 hidden">
+                        <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                            <div class="flex items-center">
+                                <i class="fas fa-spinner fa-spin text-blue-600 mr-2"></i>
+                                <span id="statusText" class="text-blue-800">处理中...</span>
+                            </div>
+                            <div class="mt-2 bg-blue-200 rounded-full h-2">
+                                <div id="progressBar" class="bg-blue-600 h-2 rounded-full transition-all" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右侧：预览区域 -->
+            <div class="space-y-6">
+                <!-- 幻灯片预览 -->
+                <div class="bg-white rounded-lg shadow p-6">
+                    <h2 class="text-xl font-semibold text-gray-800 mb-4">
+                        <i class="fas fa-desktop text-indigo-500 mr-2"></i>幻灯片预览
+                        <span class="text-sm font-normal text-gray-500 ml-2">
+                            （每页可单独选择布局）
+                        </span>
+                    </h2>
+
+                    <!-- 布局控制面板 -->
+                    <div id="layoutControlPanel" class="hidden mb-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+                        <div class="flex items-center justify-between mb-3">
+                            <div class="flex items-center space-x-4">
+                                <span class="font-medium text-gray-700">
+                                    第 <span id="currentSlideNum">1</span> 页布局：
+                                </span>
+                                <select id="slideLayoutSelector" onchange="changeSlideLayout(this.value)"
+                                    class="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                                    <option value="auto">🤖 自动检测</option>
+                                    <option value="title">📄 标题页</option>
+                                    <option value="image">📷 图片占位符</option>
+                                    <option value="chart">📊 图表占位符</option>
+                                    <option value="twocolumn">📑 双栏布局</option>
+                                    <option value="standard">📝 标准内容</option>
+                                </select>
+                            </div>
+                            <button onclick="resetAllLayouts()"
+                                class="text-sm text-blue-600 hover:text-blue-800">
+                                <i class="fas fa-undo mr-1"></i>重置全部为自动
+                            </button>
+                        </div>
+
+                        <!-- 图片选择 -->
+                        <div class="border-t border-blue-200 pt-3">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="font-medium text-gray-700">
+                                    <i class="fas fa-image text-green-600 mr-1"></i>配图设置：
+                                </span>
+                                <div class="flex space-x-2">
+                                    <button onclick="showImageLibrary()"
+                                        class="text-sm text-green-600 hover:text-green-800">
+                                        <i class="fas fa-images mr-1"></i>图库
+                                    </button>
+                                    <button onclick="document.getElementById('imageUploadInput').click()"
+                                        class="text-sm text-blue-600 hover:text-blue-800">
+                                        <i class="fas fa-upload mr-1"></i>上传
+                                    </button>
+                                    <input type="file" id="imageUploadInput" accept="image/*" class="hidden" onchange="handleImageUpload(event)">
+                                </div>
+                            </div>
+                            <div id="selectedImagePreview" class="hidden">
+                                <div class="flex items-center space-x-2">
+                                    <img id="selectedImageThumb" src="" class="w-16 h-12 object-cover rounded border">
+                                    <span id="selectedImageName" class="text-sm text-gray-600"></span>
+                                    <button onclick="removeSelectedImage()" class="text-red-500 hover:text-red-700">
+                                        <i class="fas fa-times"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 图片库弹窗 -->
+                    <div id="imageLibraryModal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
+                        <div class="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[80vh] overflow-hidden">
+                            <div class="p-4 border-b flex items-center justify-between">
+                                <h3 class="text-lg font-semibold">选择图片</h3>
+                                <button onclick="closeImageLibrary()" class="text-gray-500 hover:text-gray-700">
+                                    <i class="fas fa-times text-xl"></i>
+                                </button>
+                            </div>
+                            <div class="p-4">
+                                <!-- 分类标签 -->
+                                <div class="flex flex-wrap gap-2 mb-4">
+                                    <button onclick="filterImageCategory('all')" class="px-3 py-1 bg-blue-500 text-white rounded-full text-sm">全部</button>
+                                    <button onclick="filterImageCategory('city')" class="px-3 py-1 bg-gray-200 text-gray-700 rounded-full text-sm hover:bg-gray-300">城市</button>
+                                    <button onclick="filterImageCategory('tech')" class="px-3 py-1 bg-gray-200 text-gray-700 rounded-full text-sm hover:bg-gray-300">科技</button>
+                                    <button onclick="filterImageCategory('business')" class="px-3 py-1 bg-gray-200 text-gray-700 rounded-full text-sm hover:bg-gray-300">商务</button>
+                                    <button onclick="filterImageCategory('education')" class="px-3 py-1 bg-gray-200 text-gray-700 rounded-full text-sm hover:bg-gray-300">教育</button>
+                                    <button onclick="filterImageCategory('nature')" class="px-3 py-1 bg-gray-200 text-gray-700 rounded-full text-sm hover:bg-gray-300">自然</button>
+                                    <button onclick="filterImageCategory('abstract')" class="px-3 py-1 bg-gray-200 text-gray-700 rounded-full text-sm hover:bg-gray-300">抽象</button>
+                                </div>
+                                <!-- 图片网格 -->
+                                <div id="imageLibraryGrid" class="grid grid-cols-4 gap-3 max-h-96 overflow-y-auto">
+                                    <!-- 动态加载图片 -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="previewArea" class="min-h-[400px] bg-gray-50 rounded-lg p-4">
+                        <div class="text-center text-gray-400 py-16">
+                            <i class="fas fa-file-powerpoint text-6xl mb-4"></i>
+                            <p>输入内容并点击"生成预览"查看效果</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 操作日志 -->
+                <div class="bg-white rounded-lg shadow p-6">
+                    <h2 class="text-xl font-semibold text-gray-800 mb-4">
+                        <i class="fas fa-history text-gray-500 mr-2"></i>操作日志
+                    </h2>
+
+                    <div id="logArea" class="h-64 overflow-y-auto bg-gray-900 text-green-400 rounded-lg p-4 font-mono text-sm">
+                        <p class="text-gray-500">// 等待操作...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const BACKEND_URL = 'http://localhost:4000';
+
+        // 模板数据
+        const templates = [
+            { id: 'modern_business', name: '现代商务', color: '#0070c0', desc: '蓝色商务风' },
+            { id: 'technology', name: '科技风', color: '#0078d7', desc: '蓝橙科技' },
+            { id: 'government', name: '政府红', color: '#c62f2f', desc: '红色政府' },
+            { id: 'minimal', name: '极简风', color: '#000000', desc: '黑白简约' }
+        ];
+
+        let selectedTemplate = 'modern_business';
+        let selectedMcpTemplate = null;  // MCP Server选中的模板
+        let mcpTemplatesList = [];  // 存储MCP Server模板列表
+        let uploadedFile = null;
+        let extractedStyleInfo = null;
+        let slideLayouts = {};  // 存储每页的布局配置 {index: 'auto'|'title'|'image'|'chart'|'twocolumn'|'standard'}
+        let slideImages = {};  // 存储每页选择的图片 {index: {url, name, category, isUploaded: boolean}}
+        let currentSlideIndex = 0;  // 当前选中的幻灯片页码
+        let customPptTemplate = null;  // 自定义PPT模板文件 {name, file, slideLayouts: []}
+
+        // 处理图片上传
+        function handleImageUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            // 验证文件类型
+            if (!file.type.startsWith('image/')) {
+                alert('请选择图片文件！');
+                return;
+            }
+
+            // 验证文件大小（限制5MB）
+            if (file.size > 5 * 1024 * 1024) {
+                alert('图片大小不能超过5MB！');
+                return;
+            }
+
+            const reader = new FileReader();
+
+            reader.onload = function(e) {
+                const imageDataUrl = e.target.result;
+
+                // 保存上传的图片
+                slideImages[currentSlideIndex] = {
+                    url: imageDataUrl,
+                    name: file.name,
+                    category: 'uploaded',
+                    isUploaded: true,
+                    file: file  // 保存文件对象用于后续上传到服务器
+                };
+
+                log(`第 ${currentSlideIndex + 1} 页已上传图片: ${file.name}`);
+
+                // 显示选中的图片预览
+                document.getElementById('selectedImagePreview').classList.remove('hidden');
+                document.getElementById('selectedImageThumb').src = imageDataUrl;
+                document.getElementById('selectedImageName').textContent = file.name + ' (已上传)';
+
+                // 重新生成预览
+                const content = document.getElementById('contentInput').value.trim();
+                if (content) {
+                    const slides = parseSlides(content);
+                    showPreview(slides);
+                }
+            };
+
+            reader.onerror = function() {
+                alert('读取图片文件失败，请重试！');
+            };
+
+            reader.readAsDataURL(file);
+
+            // 清空input，允许重复上传同一文件
+            event.target.value = '';
+        }
+
+        // 处理自定义PPT模板上传
+        async function handleCustomPptUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            // 验证文件类型
+            if (!file.name.endsWith('.pptx')) {
+                alert('请选择 .pptx 格式的PPT文件！');
+                return;
+            }
+
+            // 验证文件大小（限制50MB）
+            if (file.size > 50 * 1024 * 1024) {
+                alert('PPT文件大小不能超过50MB！');
+                return;
+            }
+
+            try {
+                // 显示加载中
+                document.getElementById('customPptFileName').textContent = file.name;
+                document.getElementById('customPptSlideCount').textContent = '正在分析模板...';
+                document.getElementById('customPptInfo').classList.remove('hidden');
+
+                // 发送到后端分析模板（直接使用File对象）
+                const formData = new FormData();
+                formData.append('pptFile', file);  // 直接添加File对象
+
+                const response = await fetch('http://localhost:4000/api/ppt-mcp/analyze-template', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    console.error('[模板分析] 错误响应:', errorText);
+                    throw new Error('模板分析失败');
+                }
+
+                const templateInfo = await response.json();
+
+                // 保存模板信息（保存File对象引用）
+                customPptTemplate = {
+                    name: file.name,
+                    file: file,  // 保存File对象，不是ArrayBuffer
+                    slideLayouts: templateInfo.slideLayouts || [],
+                    slideCount: templateInfo.slideCount || 0
+                };
+
+                // 更新UI显示
+                document.getElementById('customPptFileName').textContent = file.name;
+                document.getElementById('customPptSlideCount').textContent =
+                    `${templateInfo.slideCount} 个布局模板 • 已就绪`;
+
+                log(`✅ 自定义模板已加载: ${file.name}`);
+                log(`   包含 ${templateInfo.slideCount} 个布局模板`);
+
+            } catch (error) {
+                console.error('上传PPT模板失败:', error);
+                alert('上传PPT模板失败: ' + error.message);
+                document.getElementById('customPptInfo').classList.add('hidden');
+            }
+
+            // 清空input，允许重复上传
+            event.target.value = '';
+        }
+
+        // 清除自定义PPT模板
+        function clearCustomPpt() {
+            customPptTemplate = null;
+            document.getElementById('customPptFileInput').value = '';
+            document.getElementById('customPptInfo').classList.add('hidden');
+            log('已清除自定义PPT模板');
+        }
+
+        // 图片库数据（使用Unsplash免费图片）
+        const imageLibrary = {
+            city: [
+                { url: 'https://images.unsplash.com/photo-1480714378408-67cf0d13bc1b?w=400', name: '城市天际线' },
+                { url: 'https://images.unsplash.com/photo-1514565131-fce0801e5785?w=400', name: '现代都市' },
+                { url: 'https://images.unsplash.com/photo-1449824913935-59a10b8d2000?w=400', name: '城市夜景' },
+                { url: 'https://images.unsplash.com/photo-1477959858617-67f85cf4f1df?w=400', name: '商务区' },
+                { url: 'https://images.unsplash.com/photo-1519501025264-65ba15a82390?w=400', name: '智慧城市' }
+            ],
+            tech: [
+                { url: 'https://images.unsplash.com/photo-1518770660439-4636190af475?w=400', name: '科技芯片' },
+                { url: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=400', name: '数字网络' },
+                { url: 'https://images.unsplash.com/photo-1531297484001-80022131f5a1?w=400', name: '数据分析' },
+                { url: 'https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=400', name: '网络安全' },
+                { url: 'https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?w=400', name: '云计算' }
+            ],
+            business: [
+                { url: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400', name: '商务会议' },
+                { url: 'https://images.unsplash.com/photo-1552664730-d307ca884978?w=400', name: '团队协作' },
+                { url: 'https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=400', name: '数据分析' },
+                { url: 'https://images.unsplash.com/photo-1542744173-8e7e53415bb0?w=400', name: '商业策略' },
+                { url: 'https://images.unsplash.com/photo-1556761175-5973dc0f32e7?w=400', name: '办公环境' }
+            ],
+            education: [
+                { url: 'https://images.unsplash.com/photo-1503676260728-1c00da094a0b?w=400', name: '教育学习' },
+                { url: 'https://images.unsplash.com/photo-1509062522246-3755977927d7?w=400', name: '课堂教学' },
+                { url: 'https://images.unsplash.com/photo-1524178232363-1fb2b075b655?w=400', name: '在线教育' },
+                { url: 'https://images.unsplash.com/photo-1571260899304-425eee4c7efc?w=400', name: '考试培训' },
+                { url: 'https://images.unsplash.com/photo-1501504905252-473c47e087f8?w=400', name: '图书馆' }
+            ],
+            nature: [
+                { url: 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=400', name: '绿色环保' },
+                { url: 'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=400', name: '自然风光' },
+                { url: 'https://images.unsplash.com/photo-1447752875215-b2761acb3c5d?w=400', name: '森林保护' },
+                { url: 'https://images.unsplash.com/photo-1473448912268-2022ce9509d8?w=400', name: '可持续发展' },
+                { url: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=400', name: '山川景色' }
+            ],
+            abstract: [
+                { url: 'https://images.unsplash.com/photo-1558591710-4b4a1ae0f04d?w=400', name: '抽象背景' },
+                { url: 'https://images.unsplash.com/photo-1550684848-fac1c5b4e853?w=400', name: '几何图形' },
+                { url: 'https://images.unsplash.com/photo-1557682250-33bd709cbe85?w=400', name: '渐变色' },
+                { url: 'https://images.unsplash.com/photo-1557672172-298e090bd0f1?w=400', name: '创意设计' },
+                { url: 'https://images.unsplash.com/photo-1550684376-efcbd6e3f031?w=400', name: '光效背景' }
+            ]
+        };
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            renderTemplates();
+            setupRadioListeners();
+            setupFileUpload();
+        });
+
+        // 显示图片库
+        function showImageLibrary() {
+            document.getElementById('imageLibraryModal').classList.remove('hidden');
+            filterImageCategory('all');  // 默认显示全部
+        }
+
+        // 关闭图片库
+        function closeImageLibrary() {
+            document.getElementById('imageLibraryModal').classList.add('hidden');
+        }
+
+        // 过滤图片分类
+        function filterImageCategory(category) {
+            const grid = document.getElementById('imageLibraryGrid');
+            let images = [];
+
+            if (category === 'all') {
+                // 合并所有分类
+                Object.values(imageLibrary).forEach(categoryImages => {
+                    images = images.concat(categoryImages);
+                });
+            } else {
+                images = imageLibrary[category] || [];
+            }
+
+            grid.innerHTML = images.map((img, idx) => `
+                <div onclick="selectImage('${img.url}', '${img.name}', '${category}')"
+                     class="cursor-pointer border-2 border-gray-200 rounded-lg overflow-hidden hover:border-blue-500 transition-all">
+                    <img src="${img.url}" alt="${img.name}" class="w-full h-24 object-cover">
+                    <p class="text-xs text-center p-2 bg-gray-50">${img.name}</p>
+                </div>
+            `).join('');
+
+            // 更新分类按钮样式
+            document.querySelectorAll('[onclick^="filterImageCategory"]').forEach(btn => {
+                if (btn.getAttribute('onclick').includes(`'${category}'`)) {
+                    btn.classList.remove('bg-gray-200', 'text-gray-700');
+                    btn.classList.add('bg-blue-500', 'text-white');
+                } else {
+                    btn.classList.remove('bg-blue-500', 'text-white');
+                    btn.classList.add('bg-gray-200', 'text-gray-700');
+                }
+            });
+        }
+
+        // 选择图片
+        function selectImage(url, name, category) {
+            slideImages[currentSlideIndex] = { url, name, category };
+            log(`第 ${currentSlideIndex + 1} 页已添加图片: ${name}`);
+
+            // 显示选中的图片预览
+            document.getElementById('selectedImagePreview').classList.remove('hidden');
+            document.getElementById('selectedImageThumb').src = url;
+            document.getElementById('selectedImageName').textContent = name;
+
+            // 关闭图片库
+            closeImageLibrary();
+
+            // 重新生成预览
+            const content = document.getElementById('contentInput').value.trim();
+            if (content) {
+                const slides = parseSlides(content);
+                showPreview(slides);
+            }
+        }
+
+        // 移除选中的图片
+        function removeSelectedImage() {
+            delete slideImages[currentSlideIndex];
+            document.getElementById('selectedImagePreview').classList.add('hidden');
+            log(`第 ${currentSlideIndex + 1} 页已移除图片`);
+
+            // 重新生成预览
+            const content = document.getElementById('contentInput').value.trim();
+            if (content) {
+                const slides = parseSlides(content);
+                showPreview(slides);
+            }
+        }
+
+        // 切换幻灯片布局
+        function changeSlideLayout(layoutType) {
+            slideLayouts[currentSlideIndex] = layoutType;
+            log(`第 ${currentSlideIndex + 1} 页布局已设置为: ${getLayoutName(layoutType)}`);
+
+            // 重新生成预览
+            const content = document.getElementById('contentInput').value.trim();
+            if (content) {
+                const slides = parseSlides(content);
+                showPreview(slides);
+            }
+        }
+
+        // 获取布局名称
+        function getLayoutName(layoutType) {
+            const names = {
+                'auto': '自动检测',
+                'title': '标题页',
+                'image': '图片占位符',
+                'chart': '图表占位符',
+                'twocolumn': '双栏布局',
+                'standard': '标准内容'
+            };
+            return names[layoutType] || layoutType;
+        }
+
+        // 重置所有布局为自动
+        function resetAllLayouts() {
+            slideLayouts = {};
+            log('已重置所有页面布局为自动检测');
+
+            const content = document.getElementById('contentInput').value.trim();
+            if (content) {
+                const slides = parseSlides(content);
+                showPreview(slides);
+            }
+        }
+
+        // 选择幻灯片
+        function selectSlide(index) {
+            currentSlideIndex = index;
+
+            // 显示布局控制面板
+            const panel = document.getElementById('layoutControlPanel');
+            panel.classList.remove('hidden');
+
+            // 更新当前页码
+            document.getElementById('currentSlideNum').textContent = index + 1;
+
+            // 设置下拉框的值
+            const selector = document.getElementById('slideLayoutSelector');
+            const currentLayout = slideLayouts[index] || 'auto';
+            selector.value = currentLayout;
+
+            // 更新图片预览
+            const imagePreview = document.getElementById('selectedImagePreview');
+            const slideImage = slideImages[index];
+            if (slideImage) {
+                imagePreview.classList.remove('hidden');
+                document.getElementById('selectedImageThumb').src = slideImage.url;
+                document.getElementById('selectedImageName').textContent = slideImage.name;
+            } else {
+                imagePreview.classList.add('hidden');
+            }
+
+            // 高亮当前选中的幻灯片
+            document.querySelectorAll('.slide-preview').forEach((el, i) => {
+                if (i === index) {
+                    el.style.outline = '3px solid #0078D4';
+                    el.style.outlineOffset = '4px';
+                } else {
+                    el.style.outline = 'none';
+                    el.style.outlineOffset = 'none';
+                }
+            });
+        }
+
+        // 渲染模板选项
+        function renderTemplates() {
+            const grid = document.getElementById('templateGrid');
+            grid.innerHTML = templates.map(t => `
+                <div class="template-card border-2 rounded-lg p-3 cursor-pointer ${t.id === selectedTemplate ? 'border-blue-600 bg-blue-50' : 'border-gray-200'}"
+                     onclick="selectTemplate('${t.id}')">
+                    <div class="flex items-center mb-2">
+                        <div class="w-6 h-6 rounded mr-2" style="background-color: ${t.color}"></div>
+                        <span class="font-medium text-gray-800">${t.name}</span>
+                    </div>
+                    <p class="text-xs text-gray-500">${t.desc}</p>
+                </div>
+            `).join('');
+        }
+
+        // 选择模板
+        function selectTemplate(id) {
+            selectedTemplate = id;
+            renderTemplates();
+            log(`已选择模板: ${templates.find(t => t.id === id).name}`);
+        }
+
+        // 设置单选按钮监听
+        function setupRadioListeners() {
+            document.querySelectorAll('input[name="genMethod"]').forEach(radio => {
+                radio.addEventListener('change', async (e) => {
+                    const templateConfig = document.getElementById('templateConfig');
+                    const uploadSection = document.getElementById('uploadSection');
+                    const mcpServerTemplates = document.getElementById('mcpServerTemplates');
+                    const enhancedTemplates = document.getElementById('enhancedTemplates');
+                    const fontConfig = document.getElementById('fontConfig');
+                    const chartConfig = document.getElementById('chartConfig');
+
+                    if (e.target.value === 'enhanced') {
+                        templateConfig.classList.remove('hidden');
+                        uploadSection.classList.add('hidden');
+                        mcpServerTemplates.classList.add('hidden');
+                        enhancedTemplates.classList.remove('hidden');
+                        fontConfig.classList.remove('hidden');
+                        chartConfig.classList.remove('hidden');
+                    } else if (e.target.value === 'upload') {
+                        templateConfig.classList.add('hidden');
+                        uploadSection.classList.remove('hidden');
+                    } else if (e.target.value === 'mcp_server') {
+                        templateConfig.classList.remove('hidden');
+                        uploadSection.classList.add('hidden');
+                        mcpServerTemplates.classList.remove('hidden');
+                        enhancedTemplates.classList.add('hidden');
+                        fontConfig.classList.add('hidden');
+                        chartConfig.classList.add('hidden');
+                        // 加载MCP Server模板列表
+                        await loadMcpServerTemplates();
+                    } else {
+                        // MCP Direct
+                        templateConfig.classList.add('hidden');
+                        uploadSection.classList.add('hidden');
+                    }
+
+                    // 如果已经有预览内容，自动刷新预览以更新提示信息
+                    const previewArea = document.getElementById('previewArea');
+                    if (previewArea.innerHTML.trim() !== '' &&
+                        !previewArea.innerHTML.includes('输入内容并点击')) {
+                        const content = document.getElementById('contentInput').value.trim();
+                        if (content) {
+                            const slides = parseSlides(content);
+                            showPreview(slides);
+                            log(`已切换到 ${e.target.nextElementSibling.textContent.trim()}`);
+                        }
+                    }
+                });
+            });
+        }
+
+        // 加载MCP Server模板列表
+        async function loadMcpServerTemplates() {
+            const mcpTemplateGrid = document.getElementById('mcpTemplateGrid');
+
+            try {
+                log('正在加载MCP Server模板列表...');
+                const response = await fetch(`${BACKEND_URL}/api/ppt-mcp/templates`);
+
+                if (!response.ok) {
+                    throw new Error(`获取模板列表失败: ${response.status}`);
+                }
+
+                const result = await response.json();
+
+                if (!result.success || !result.templates) {
+                    throw new Error(result.error || '获取模板失败');
+                }
+
+                const templates = result.templates;
+                mcpTemplatesList = templates;  // 保存模板列表
+                log(`✅ 成功加载 ${templates.length} 个MCP Server模板`);
+
+                // 渲染模板列表
+                if (Array.isArray(templates) && templates.length > 0) {
+                    mcpTemplateGrid.innerHTML = templates.map((template, index) => {
+                        const templateId = template.id || template.name || `template_${index}`;
+                        const templateName = template.name || template.title || `模板 ${index + 1}`;
+                        const templateDesc = template.description || template.desc || '';
+                        const isSelected = selectedMcpTemplate === templateId;
+                        const colors = template.colors || {};
+                        const preview = template.preview || '';
+                        const style = template.style || '';
+
+                        return `
+                            <div class="template-card border-2 rounded-lg p-3 cursor-pointer ${isSelected ? 'border-blue-600 bg-blue-50' : 'border-gray-200 hover:border-gray-300'}"
+                                 onclick="selectMcpTemplate('${templateId}')">
+                                <!-- 配色预览条 -->
+                                <div class="flex h-2 mb-2 rounded overflow-hidden">
+                                    ${colors.primary ? `<div style="background-color: ${colors.primary}; flex: 3;"></div>` : ''}
+                                    ${colors.accent ? `<div style="background-color: ${colors.accent}; flex: 1;"></div>` : ''}
+                                    ${colors.secondary ? `<div style="background-color: ${colors.secondary}; flex: 1;"></div>` : ''}
+                                </div>
+
+                                <!-- 模板名称 -->
+                                <div class="flex items-center justify-between mb-1">
+                                    <span class="font-medium text-gray-800 text-sm">${templateName}</span>
+                                    ${style ? `<span class="text-xs px-2 py-0.5 bg-gray-100 text-gray-600 rounded">${style}</span>` : ''}
+                                </div>
+
+                                <!-- 描述和预览 -->
+                                ${templateDesc ? `<p class="text-xs text-gray-600 mb-1">${templateDesc}</p>` : ''}
+                                ${preview ? `<p class="text-xs text-gray-500 italic">${preview}</p>` : ''}
+                            </div>
+                        `;
+                    }).join('');
+
+                    // 如果没有选中的模板，默认选中第一个
+                    if (!selectedMcpTemplate && templates.length > 0) {
+                        const firstTemplateId = templates[0].id || templates[0].name || `template_0`;
+                        selectMcpTemplate(firstTemplateId);
+                    }
+                } else {
+                    mcpTemplateGrid.innerHTML = `
+                        <div class="col-span-2 text-center text-gray-500 py-8">
+                            <i class="fas fa-exclamation-triangle text-3xl mb-2 text-yellow-500"></i>
+                            <p>未找到可用模板</p>
+                        </div>
+                    `;
+                }
+
+            } catch (error) {
+                console.error('加载MCP Server模板失败:', error);
+                log(`❌ 加载MCP Server模板失败: ${error.message}`);
+                mcpTemplateGrid.innerHTML = `
+                    <div class="col-span-2 text-center text-red-500 py-8">
+                        <i class="fas fa-times-circle text-3xl mb-2"></i>
+                        <p>加载失败: ${error.message}</p>
+                        <p class="text-xs text-gray-500 mt-2">请确保MCP Server正在运行</p>
+                    </div>
+                `;
+            }
+        }
+
+        // 选择MCP Server模板
+        function selectMcpTemplate(templateId) {
+            selectedMcpTemplate = templateId;
+
+            // 更新UI选中状态
+            const mcpTemplateGrid = document.getElementById('mcpTemplateGrid');
+            const cards = mcpTemplateGrid.querySelectorAll('.template-card');
+            cards.forEach((card, index) => {
+                const isThisCard = card.getAttribute('onclick')?.includes(templateId);
+                if (isThisCard) {
+                    card.classList.remove('border-gray-200');
+                    card.classList.add('border-blue-600', 'bg-blue-50');
+                } else {
+                    card.classList.remove('border-blue-600', 'bg-blue-50');
+                    card.classList.add('border-gray-200');
+                }
+            });
+
+            log(`已选择MCP Server模板: ${templateId}`);
+
+            // 如果已经有预览内容，自动刷新预览
+            const previewArea = document.getElementById('previewArea');
+            if (previewArea.innerHTML.trim() !== '' &&
+                !previewArea.innerHTML.includes('输入内容并点击')) {
+                const content = document.getElementById('contentInput').value.trim();
+                if (content) {
+                    const slides = parseSlides(content);
+                    showPreview(slides);
+                    log('预览已更新（使用MCP Server模板配色）');
+                }
+            }
+        }
+
+        // 设置文件上传
+        function setupFileUpload() {
+            const dropZone = document.querySelector('.border-dashed');
+
+            // 拖拽上传
+            dropZone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                dropZone.classList.add('border-blue-500', 'bg-blue-50');
+            });
+
+            dropZone.addEventListener('dragleave', () => {
+                dropZone.classList.remove('border-blue-500', 'bg-blue-50');
+            });
+
+            dropZone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                dropZone.classList.remove('border-blue-500', 'bg-blue-50');
+
+                const files = e.dataTransfer.files;
+                if (files.length > 0) {
+                    handleFile(files[0]);
+                }
+            });
+        }
+
+        // 处理文件选择
+        function handleFileSelect(event) {
+            const file = event.target.files[0];
+            if (file) {
+                handleFile(file);
+            }
+        }
+
+        // 处理文件
+        function handleFile(file) {
+            // 验证文件类型
+            const fileName = file.name.toLowerCase();
+            const validExt = fileName.endsWith('.pptx') || fileName.endsWith('.ppt');
+
+            if (!validExt) {
+                alert('请上传.pptx或.ppt格式的文件');
+                return;
+            }
+
+            // 检查文件大小
+            if (file.size > 50 * 1024 * 1024) {
+                alert('文件大小不能超过50MB');
+                return;
+            }
+
+            uploadedFile = file;
+
+            // 显示文件信息
+            document.getElementById('fileInfo').classList.remove('hidden');
+            document.getElementById('fileName').textContent = file.name;
+            document.getElementById('fileSize').textContent = formatFileSize(file.size);
+
+            // 隐藏之前提取的样式
+            document.getElementById('extractedStyle').classList.add('hidden');
+            document.getElementById('styleDetails').classList.add('hidden');
+
+            log(`📄 已选择文件: ${file.name} (${formatFileSize(file.size)})`);
+
+            // 自动提取样式
+            autoExtractStyle();
+        }
+
+        // 清除文件
+        function clearFile() {
+            uploadedFile = null;
+            extractedStyleInfo = null;
+
+            document.getElementById('pptFileInput').value = '';
+            document.getElementById('fileInfo').classList.add('hidden');
+            document.getElementById('extractedStyle').classList.add('hidden');
+            document.getElementById('styleDetails').classList.add('hidden');
+            document.getElementById('analysisProgress').classList.add('hidden');
+
+            log('已清除上传的文件');
+        }
+
+        // 自动提取样式（上传后自动调用）
+        async function autoExtractStyle() {
+            if (!uploadedFile) return;
+
+            log('🔍 正在分析模板样式...');
+            document.getElementById('analysisProgress').classList.remove('hidden');
+
+            await extractStyle();
+        }
+
+        // 提取PPT样式
+        async function extractStyle() {
+            if (!uploadedFile) {
+                alert('请先上传PPT文件');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', uploadedFile);
+
+            try {
+                const response = await fetch(`${BACKEND_URL}/api/ppt-enhanced/extract-style`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                // 隐藏分析进度
+                document.getElementById('analysisProgress').classList.add('hidden');
+
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+
+                const result = await response.json();
+
+                if (result.success) {
+                    extractedStyleInfo = result;
+
+                    // 显示提取的样式
+                    document.getElementById('extractedStyle').classList.remove('hidden');
+
+                    // 设置颜色方块
+                    document.getElementById('styleColorBox').style.backgroundColor = result.primaryColor;
+                    document.getElementById('styleColor').textContent = result.primaryColor || '未知';
+                    document.getElementById('styleFont').textContent = result.font || '未知';
+                    document.getElementById('styleFontSize').textContent = result.fontSize ? result.fontSize + 'pt' : '未知';
+                    document.getElementById('styleLayout').textContent = result.layout || '未知';
+
+                    // 显示主题色
+                    if (result.themeColors && result.themeColors.length > 0) {
+                        document.getElementById('styleDetails').classList.remove('hidden');
+                        const themeColorsDiv = document.getElementById('themeColors');
+                        themeColorsDiv.innerHTML = result.themeColors.map(color =>
+                            `<div class="w-8 h-8 rounded border-2 border-white shadow" title="${color}" style="background-color: ${color}"></div>`
+                        ).join('');
+                    }
+
+                    log(`✅ 样式分析完成!`);
+                    log(`   主色调: ${result.primaryColor}`);
+                    log(`   字体: ${result.font}`);
+                    log(`   布局: ${result.layout}`);
+                    log(`   幻灯片数: ${result.totalSlides}页`);
+
+                } else {
+                    throw new Error(result.error || '提取失败');
+                }
+
+            } catch (error) {
+                document.getElementById('analysisProgress').classList.add('hidden');
+                log(`❌ 样式提取失败: ${error.message}`);
+                console.error('提取失败详情:', error);
+
+                if (error.message.includes('404')) {
+                    alert('样式提取功能尚未配置完成，请稍后重试或使用"增强模板生成"方式');
+                } else {
+                    alert(`样式提取失败: ${error.message}`);
+                }
+            }
+        }
+
+        // 格式化文件大小
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 B';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        // 加载示例内容
+        function loadSampleContent() {
+            document.getElementById('contentInput').value = `# 智慧城市解决方案
+
+## 项目背景
+
+- 城市化进程加速发展
+- 信息化需求日益增长
+- 智慧城市建设成为国家战略
+
+## 核心功能
+
+- 智能监控系统
+- 数据分析平台
+- 应急响应机制
+
+## 数据分析与图表
+
+- 用户增长趋势分析
+- 系统性能指标统计
+- 服务满意度调查
+- 运营成本对比分析
+
+## 实施计划与方案
+
+- 第一阶段：基础设施建设与网络部署
+- 第二阶段：核心系统安装与调试
+- 第三阶段：数据迁移与系统集成
+- 第四阶段：人员培训与试运行
+- 第五阶段：正式上线与运营
+- 第六阶段：持续优化与功能扩展
+- 第七阶段：推广应用与复制
+
+## 预期效益
+
+- 提升管理效率30%以上
+- 降低运营成本25%
+- 提高市民满意度20%`;
+            log('已加载示例内容');
+        }
+
+        // 解析内容为幻灯片
+        function parseSlides(content) {
+            const slides = [];
+            const lines = content.split('\n');
+            let currentSlide = null;
+
+            for (let line of lines) {
+                line = line.trim();
+                if (!line) continue;
+
+                if (line.startsWith('##')) {
+                    if (currentSlide) {
+                        slides.push(currentSlide);
+                    }
+                    currentSlide = {
+                        title: line.replace(/^#+\s*/, ''),
+                        content: []
+                    };
+                } else if (line.startsWith('#') && !line.startsWith('##')) {
+                    // 主标题
+                    if (currentSlide) {
+                        slides.push(currentSlide);
+                    }
+                    currentSlide = {
+                        title: line.replace(/^#+\s*/, ''),
+                        content: [],
+                        isTitle: true
+                    };
+                } else if (currentSlide) {
+                    currentSlide.content.push(line);
+                }
+            }
+
+            if (currentSlide) {
+                slides.push(currentSlide);
+            }
+
+            return slides;
+        }
+
+        // 显示预览
+        function showPreview(slides) {
+            const previewArea = document.getElementById('previewArea');
+
+            // 获取当前选择的生成方式
+            const method = document.querySelector('input[name="genMethod"]:checked').value;
+
+            // 根据生成方式显示不同的提示信息和颜色
+            let methodNotice = '';
+            let primaryColor = '#0078D4'; // 默认蓝色
+            let accentColor = '#00BCF2';
+            let bgColor = '#FFFFFF';
+
+            if (method === 'mcp_server') {
+                // 对于MCP Server，根据选择的模板显示对应配色
+                const selectedTemplateData = mcpTemplatesList.find(t => t.id === selectedMcpTemplate);
+
+                if (selectedTemplateData && selectedTemplateData.colors) {
+                    primaryColor = selectedTemplateData.colors.primary || '#0078D4';
+                    accentColor = selectedTemplateData.colors.accent || primaryColor;
+                    bgColor = selectedTemplateData.colors.secondary || '#FFFFFF';
+
+                    const templateName = selectedTemplateData.name || '所选模板';
+                    methodNotice = `
+                        <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-3 mb-4 text-sm">
+                            <div class="flex items-center">
+                                <i class="fas fa-palette text-yellow-600 mr-2"></i>
+                                <span class="text-yellow-800">
+                                    <strong>MCP Server 模板：${templateName}</strong>
+                                    ${selectedTemplateData.preview ? ` - ${selectedTemplateData.preview}` : ''}
+                                </span>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    // 没有选择模板或模板数据不完整
+                    methodNotice = `
+                        <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-3 mb-4 text-sm">
+                            <div class="flex items-center">
+                                <i class="fas fa-info-circle text-yellow-600 mr-2"></i>
+                                <span class="text-yellow-800">
+                                    <strong>MCP Server 模式：</strong>请先选择一个模板查看配色预览。
+                                </span>
+                            </div>
+                        </div>
+                    `;
+                    primaryColor = '#0078D4';
+                    accentColor = '#00BCF2';
+                }
+            } else if (method === 'mcp') {
+                methodNotice = `
+                    <div class="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-4 text-sm">
+                        <div class="flex items-center">
+                            <i class="fas fa-info-circle text-blue-600 mr-2"></i>
+                            <span class="text-blue-800">
+                                <strong>MCP Direct 模式：</strong>预览仅供参考。实际PPT使用基础python-pptx样式。
+                            </span>
+                        </div>
+                    </div>
+                `;
+                primaryColor = '#4472C4';
+                accentColor = '#5B9BD5';
+            } else {
+                // 增强模板模式：使用准确的颜色
+                const template = templates.find(t => t.id === selectedTemplate) || templates[0];
+                primaryColor = template.color;
+                accentColor = template.color;
+            }
+
+            previewArea.innerHTML = methodNotice + slides.map((slide, index) => {
+                // 获取用户选择的布局或使用自动检测
+                const userLayout = slideLayouts[index];
+
+                // 检测幻灯片类型（自动检测逻辑）
+                const autoIsTitle = slide.isTitle || index === 0;
+                const autoHasImagePlaceholder = !autoIsTitle && slide.content.length <= 3 && (index % 3 === 2);
+                const autoHasChartPlaceholder = !autoIsTitle && ['图表', '数据', '对比', '分析', '增长'].some(kw => slide.title.includes(kw));
+                const autoIsTwoColumn = !autoIsTitle && slide.content.length >= 5;
+
+                // 使用用户选择的布局或自动检测结果
+                let layoutType = userLayout || 'auto';
+                let isTitle, hasImagePlaceholder, hasChartPlaceholder, isTwoColumn;
+
+                if (layoutType === 'auto') {
+                    // 自动检测
+                    isTitle = autoIsTitle;
+                    hasImagePlaceholder = autoHasImagePlaceholder;
+                    hasChartPlaceholder = autoHasChartPlaceholder;
+                    isTwoColumn = autoIsTwoColumn;
+                } else {
+                    // 用户手动指定
+                    isTitle = layoutType === 'title';
+                    hasImagePlaceholder = layoutType === 'image';
+                    hasChartPlaceholder = layoutType === 'chart';
+                    isTwoColumn = layoutType === 'twocolumn';
+                }
+
+                // 点击事件选择该幻灯片
+                const clickHandler = `onclick="selectSlide(${index})"`;
+                const cursorStyle = 'cursor: pointer;';
+
+                // 标题页样式
+                if (isTitle) {
+                    return `
+                        <div class="slide-preview mb-4" ${clickHandler} style="${cursorStyle} aspect-ratio: 16/9; max-width: 100%; background: linear-gradient(135deg, ${primaryColor} 0%, ${adjustColor(primaryColor, -30)} 100%); border-radius: 8px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.15);">
+                            <div class="h-full flex flex-col justify-center items-center text-white p-8">
+                                <h1 class="text-3xl font-bold text-center leading-tight">${slide.title}</h1>
+                                ${slide.content.length > 0 ? `
+                                    <p class="text-lg mt-4 text-center opacity-90">${slide.content[0]}</p>
+                                ` : ''}
+                            </div>
+                        </div>
+                    `;
+                }
+
+                // 图片占位符布局
+                if (hasImagePlaceholder) {
+                    const slideImage = slideImages[index];
+                    const hasRealImage = slideImage && slideImage.url;
+
+                    return `
+                        <div class="slide-preview mb-4" ${clickHandler} style="${cursorStyle} aspect-ratio: 16/9; max-width: 100%; background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.15);">
+                            <!-- 标题栏 -->
+                            <div style="background: ${primaryColor}; padding: 12px 24px;">
+                                <h2 class="text-xl font-bold text-white">${slide.title}</h2>
+                            </div>
+
+                            <!-- 内容区域 -->
+                            <div class="flex h-full" style="height: calc(100% - 56px);">
+                                <!-- 图片区域 -->
+                                ${hasRealImage ? `
+                                    <div style="width: 45%; margin: 12px; border-radius: 8px; overflow: hidden; border: 3px solid ${accentColor};">
+                                        <img src="${slideImage.url}" alt="${slideImage.name}" style="width: 100%; height: 100%; object-fit: cover;">
+                                    </div>
+                                ` : `
+                                    <div style="width: 45%; background: #f0f0f0; border: 3px solid ${accentColor}; display: flex; align-items: center; justify-content: center; margin: 12px; border-radius: 8px;">
+                                        <div class="text-center">
+                                            <div style="font-size: 48px;">📷</div>
+                                            <p style="color: #888; font-size: 14px; margin-top: 8px;">图片占位符</p>
+                                        </div>
+                                    </div>
+                                `}
+
+                                <!-- 内容列表 -->
+                                <div style="width: 50%; padding: 12px;">
+                                    <ul class="space-y-2 text-gray-700 text-sm">
+                                        ${slide.content.map(line => `
+                                            <li class="flex items-start">
+                                                <span class="inline-block w-2 h-2 rounded-full mt-1.5 mr-2 flex-shrink-0" style="background-color: ${accentColor};"></span>
+                                                <span>${line}</span>
+                                            </li>
+                                        `).join('')}
+                                    </ul>
+                                </div>
+                            </div>
+
+                            <!-- 页码 -->
+                            <div class="text-right text-xs text-gray-400 pr-2">
+                                ${index + 1} / ${slides.length}
+                            </div>
+                        </div>
+                    `;
+                }
+
+                // 图表占位符布局
+                if (hasChartPlaceholder) {
+                    return `
+                        <div class="slide-preview mb-4" ${clickHandler} style="${cursorStyle} aspect-ratio: 16/9; max-width: 100%; background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.15);">
+                            <!-- 标题栏 -->
+                            <div style="background: ${primaryColor}; padding: 12px 24px;">
+                                <h2 class="text-xl font-bold text-white">${slide.title}</h2>
+                            </div>
+
+                            <!-- 内容区域 -->
+                            <div class="flex h-full" style="height: calc(100% - 56px);">
+                                <!-- 图表占位符 -->
+                                <div style="width: 55%; background: linear-gradient(135deg, #f5faff 0%, #e8f4ff 100%); border: 3px solid ${accentColor}; display: flex; align-items: center; justify-content: center; margin: 12px; border-radius: 8px;">
+                                    <div class="text-center">
+                                        <div style="font-size: 48px;">📊</div>
+                                        <p style="color: ${accentColor}; font-size: 16px; font-weight: bold; margin-top: 8px;">图表占位符</p>
+                                        <p style="color: #888; font-size: 12px;">（双击插入图表）</p>
+                                    </div>
+                                </div>
+
+                                <!-- 内容说明 -->
+                                <div style="width: 40%; padding: 12px;">
+                                    <ul class="space-y-2 text-gray-700 text-xs">
+                                        ${slide.content.map(line => `
+                                            <li class="flex items-start">
+                                                <span class="inline-block w-1.5 h-1.5 rounded-full mt-1 mr-2 flex-shrink-0" style="background-color: ${accentColor};"></span>
+                                                <span>${line}</span>
+                                            </li>
+                                        `).join('')}
+                                    </ul>
+                                </div>
+                            </div>
+
+                            <!-- 页码 -->
+                            <div class="text-right text-xs text-gray-400 pr-2">
+                                ${index + 1} / ${slides.length}
+                            </div>
+                        </div>
+                    `;
+                }
+
+                // 双栏布局
+                if (isTwoColumn) {
+                    const mid = Math.floor(slide.content.length / 2);
+                    const leftCol = slide.content.slice(0, mid);
+                    const rightCol = slide.content.slice(mid);
+
+                    return `
+                        <div class="slide-preview mb-4" ${clickHandler} style="${cursorStyle} aspect-ratio: 16/9; max-width: 100%; background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.15);">
+                            <!-- 标题栏 -->
+                            <div style="background: ${primaryColor}; padding: 12px 24px;">
+                                <h2 class="text-xl font-bold text-white">${slide.title}</h2>
+                            </div>
+
+                            <!-- 双栏内容 -->
+                            <div class="flex" style="height: calc(100% - 56px); padding: 12px 24px;">
+                                <!-- 左栏 -->
+                                <div style="width: 47%; padding-right: 12px;">
+                                    <ul class="space-y-2 text-gray-700 text-sm">
+                                        ${leftCol.map(line => `
+                                            <li class="flex items-start">
+                                                <span class="inline-block w-2 h-2 rounded-full mt-1.5 mr-2 flex-shrink-0" style="background-color: ${accentColor};"></span>
+                                                <span>${line}</span>
+                                            </li>
+                                        `).join('')}
+                                    </ul>
+                                </div>
+
+                                <!-- 分隔线 -->
+                                <div style="width: 6%; background: ${accentColor}; margin: 8px 0; border-radius: 3px;"></div>
+
+                                <!-- 右栏 -->
+                                <div style="width: 47%; padding-left: 12px;">
+                                    <ul class="space-y-2 text-gray-700 text-sm">
+                                        ${rightCol.map(line => `
+                                            <li class="flex items-start">
+                                                <span class="inline-block w-2 h-2 rounded-full mt-1.5 mr-2 flex-shrink-0" style="background-color: ${accentColor};"></span>
+                                                <span>${line}</span>
+                                            </li>
+                                        `).join('')}
+                                    </ul>
+                                </div>
+                            </div>
+
+                            <!-- 页码 -->
+                            <div class="text-right text-xs text-gray-400 pr-2">
+                                ${index + 1} / ${slides.length}
+                            </div>
+                        </div>
+                    `;
+                }
+
+                // 标准内容页样式
+                return `
+                    <div class="slide-preview mb-4" ${clickHandler} style="${cursorStyle} aspect-ratio: 16/9; max-width: 100%; background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.15);">
+                        <!-- 标题栏 -->
+                        <div style="background: ${primaryColor}; padding: 12px 24px; border-radius: 8px 8px 0 0;">
+                            <h2 class="text-xl font-bold text-white">${slide.title}</h2>
+                        </div>
+
+                        <!-- 内容区域 -->
+                        <div class="p-6 h-full flex flex-col">
+                            <!-- 内容 -->
+                            <div class="flex-1 flex items-center">
+                                ${slide.content.length > 0 ? `
+                                    <ul class="space-y-2 text-gray-700 text-sm w-full">
+                                        ${slide.content.map(line => `
+                                            <li class="flex items-start">
+                                                <span class="inline-block rounded px-2 py-1 mr-3 flex-shrink-0 text-white text-xs" style="background-color: ${accentColor}; min-width: 24px; text-align: center;">•</span>
+                                                <span>${line}</span>
+                                            </li>
+                                        `).join('')}
+                                    </ul>
+                                ` : `
+                                    <p class="text-gray-400 italic">点击"加载示例内容"查看效果</p>
+                                `}
+                            </div>
+
+                            <!-- 页码 -->
+                            <div class="text-right text-xs text-gray-400 mt-2">
+                                ${index + 1} / ${slides.length}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 调整颜色亮度的辅助函数
+        function adjustColor(color, amount) {
+            const hex = color.replace('#', '');
+            const num = parseInt(hex, 16);
+            const r = Math.min(255, Math.max(0, (num >> 16) + amount));
+            const g = Math.min(255, Math.max(0, ((num >> 8) & 0x00FF) + amount));
+            const b = Math.min(255, Math.max(0, (num & 0x0000FF) + amount));
+            return '#' + ((r << 16) | (g << 8) | b).toString(16).padStart(6, '0');
+        }
+
+        // 生成预览
+        async function generatePreview() {
+            const content = document.getElementById('contentInput').value.trim();
+            if (!content) {
+                alert('请先输入PPT内容');
+                return;
+            }
+
+            const slides = parseSlides(content);
+            showPreview(slides);
+            log(`✅ 预览生成成功，共 ${slides.length} 页`);
+        }
+
+        // 生成最终PPT
+        async function generateFinalPPT() {
+            const content = document.getElementById('contentInput').value.trim();
+            if (!content) {
+                alert('请先输入PPT内容');
+                return;
+            }
+
+            const slides = parseSlides(content);
+            const wantPPT = document.getElementById('formatPPT').checked;
+            const wantHTML = document.getElementById('formatHTML').checked;
+
+            if (!wantPPT && !wantHTML) {
+                alert('请至少选择一种输出格式');
+                return;
+            }
+
+            log(`开始生成: PPT=${wantPPT}, HTML=${wantHTML}`);
+            let generatedCount = 0;
+            const totalCount = (wantPPT ? 1 : 0) + (wantHTML ? 1 : 0);
+
+            // 先生成HTML（如果选择了）
+            if (wantHTML) {
+                showStatus(`正在生成HTML幻灯片... (${generatedCount + 1}/${totalCount})`, 30);
+                try {
+                    await generateHTMLSlides(slides);
+                    generatedCount++;
+                    log(`✅ HTML格式生成完成`);
+                } catch (error) {
+                    log(`❌ HTML生成失败: ${error.message}`);
+                }
+            }
+
+            // 然后生成PPT（如果选择了）
+            if (wantPPT) {
+                const method = document.querySelector('input[name="genMethod"]:checked').value;
+                showStatus(`正在生成PPT文件... (${generatedCount + 1}/${totalCount})`, 50);
+                log(`开始生成PPT，使用方式: ${method}`);
+
+                try {
+                    await generatePPTFile(content, method);
+                    generatedCount++;
+                    log(`✅ PPT格式生成完成`);
+                } catch (error) {
+                    log(`❌ PPT生成失败: ${error.message}`);
+                    alert(`PPT生成失败: ${error.message}`);
+                }
+            }
+
+            showStatus('全部完成！', 100);
+            log(`✅ 共生成 ${generatedCount}/${totalCount} 个文件`);
+            setTimeout(() => hideStatus(), 2000);
+        }
+
+        // 生成PPT文件
+        async function generatePPTFile(content, method) {
+            let endpoint, body, useFormData = false;
+
+            // 准备图片数据（转换上传的图片为base64，图库图片保持URL）
+            const slideImagesData = {};
+            for (const [index, imgData] of Object.entries(slideImages)) {
+                if (imgData.isUploaded) {
+                    // 上传的图片已经是base64格式
+                    slideImagesData[index] = {
+                        url: imgData.url,
+                        name: imgData.name,
+                        isUploaded: true
+                    };
+                } else {
+                    // 图库图片
+                    slideImagesData[index] = {
+                        url: imgData.url,
+                        name: imgData.name,
+                        isUploaded: false
+                    };
+                }
+            }
+
+            // 调试日志
+            console.log('[生成PPT] 发送数据:', {
+                slideLayouts,
+                slideImages: slideImagesData,
+                totalImages: Object.keys(slideImagesData).length,
+                customTemplate: customPptTemplate ? customPptTemplate.name : 'none'
+            });
+
+            // 如果有自定义模板，使用FormData上传
+            if (customPptTemplate) {
+                log(`使用自定义PPT模板: ${customPptTemplate.name}`);
+
+                const formData = new FormData();
+
+                // 直接添加PPT模板File对象
+                formData.append('pptTemplate', customPptTemplate.file);
+
+                // 添加其他参数
+                formData.append('name', '独立测试项目');
+                formData.append('scenarioType', '测试');
+                formData.append('pptContent', content);
+                formData.append('slideLayouts', JSON.stringify(slideLayouts));
+                formData.append('slideImages', JSON.stringify(slideImagesData));
+                formData.append('pptSize', document.getElementById('pptSizeSelect').value);
+                formData.append('useCustomTemplate', 'true');
+
+                endpoint = `${BACKEND_URL}/api/ppt-mcp/generate-ppt`;
+                body = formData;
+                useFormData = true;
+            } else if (method === 'enhanced') {
+                endpoint = `${BACKEND_URL}/api/ppt-enhanced/generate`;
+                body = {
+                    name: '独立测试项目',
+                    scenarioType: '测试',
+                    pptContent: content,
+                    options: {
+                        template_id: selectedTemplate,
+                        font_id: document.getElementById('fontSelect').value,
+                        enable_charts: document.getElementById('enableCharts').checked
+                    },
+                    // 添加布局和图片信息
+                    slideLayouts: slideLayouts,
+                    slideImages: slideImagesData,
+                    pptSize: document.getElementById('pptSizeSelect').value
+                };
+            } else if (method === 'mcp_server') {
+                endpoint = `${BACKEND_URL}/api/ppt-mcp/generate-ppt`;
+                body = {
+                    name: '独立测试项目',
+                    scenarioType: '测试',
+                    pptContent: content,
+                    template_id: selectedMcpTemplate,  // 使用选择的MCP Server模板
+                    slideLayouts: slideLayouts,
+                    slideImages: slideImagesData,
+                    pptSize: document.getElementById('pptSizeSelect').value
+                };
+            } else {
+                // MCP Direct
+                endpoint = `${BACKEND_URL}/api/ppt-mcp/generate-ppt`;
+                body = {
+                    name: '独立测试项目',
+                    scenarioType: '测试',
+                    pptContent: content,
+                    slideLayouts: slideLayouts,
+                    slideImages: slideImagesData,
+                    pptSize: document.getElementById('pptSizeSelect').value
+                };
+            }
+
+            console.log('[生成PPT] 请求体:', useFormData ? 'FormData (包含PPT模板)' : JSON.stringify(body, null, 2));
+
+            const response = await fetch(endpoint, {
+                method: 'POST',
+                headers: useFormData ? {} : { 'Content-Type': 'application/json' },
+                body: useFormData ? body : JSON.stringify(body)
+            });
+
+            const result = await response.json();
+
+            if (!result.success) {
+                throw new Error(result.error || '生成失败');
+            }
+
+            // 下载PPT
+            const downloadUrl = `${BACKEND_URL}${result.downloadUrl}`;
+            log(`正在下载PPT: ${downloadUrl}`);
+
+            const pptResponse = await fetch(downloadUrl);
+            if (!pptResponse.ok) {
+                throw new Error(`下载失败: ${pptResponse.status}`);
+            }
+
+            const blob = await pptResponse.blob();
+            const url = window.URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = result.fileName || 'presentation.pptx';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            window.URL.revokeObjectURL(url);
+
+            return result.fileName;
+        }
+
+        // 显示状态
+        function showStatus(text, progress) {
+            const statusArea = document.getElementById('statusArea');
+            const statusText = document.getElementById('statusText');
+            const progressBar = document.getElementById('progressBar');
+
+            statusArea.classList.remove('hidden');
+            statusText.textContent = text;
+            progressBar.style.width = progress + '%';
+        }
+
+        // 隐藏状态
+        function hideStatus() {
+            document.getElementById('statusArea').classList.add('hidden');
+        }
+
+        // 生成HTML幻灯片
+        function generateHTMLSlides(slides) {
+            return new Promise((resolve) => {
+                const template = templates.find(t => t.id === selectedTemplate) || templates[0];
+                const primaryColor = template.color;
+
+                const htmlContent = `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>幻灯片演示</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Microsoft YaHei', Arial, sans-serif; background: #1a1a1a; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+        .slide-container { position: relative; width: 100%; max-width: 1280px; aspect-ratio: 16/9; }
+        .slide { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: none; background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 10px 40px rgba(0,0,0,0.5); }
+        .slide.active { display: flex; }
+        .slide-title { background: linear-gradient(135deg, ${primaryColor} 0%, ${adjustColor(primaryColor, -30)} 100%); color: white; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 60px; }
+        .slide-title h1 { font-size: 48px; margin-bottom: 20px; }
+        .slide-title p { font-size: 24px; opacity: 0.9; }
+        .slide-content { display: flex; flex-direction: column; padding: 60px; height: 100%; }
+        .slide-header { border-bottom: 4px solid ${primaryColor}; padding-bottom: 20px; margin-bottom: 40px; }
+        .slide-header h2 { color: ${primaryColor}; font-size: 42px; }
+        .slide-body { flex: 1; display: flex; align-items: center; }
+        .slide-body ul { list-style: none; font-size: 28px; line-height: 1.8; }
+        .slide-body li { display: flex; align-items: start; margin-bottom: 20px; }
+        .slide-body li::before { content: ''; display: inline-block; width: 12px; height: 12px; background: ${primaryColor}; border-radius: 50%; margin-right: 20px; margin-top: 12px; flex-shrink: 0; }
+        .slide-number { position: absolute; bottom: 20px; right: 30px; font-size: 18px; color: #999; }
+        .controls { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); display: flex; gap: 20px; z-index: 1000; }
+        .controls button { padding: 15px 30px; font-size: 18px; background: rgba(255,255,255,0.9); border: none; border-radius: 8px; cursor: pointer; transition: all 0.3s; }
+        .controls button:hover { background: white; transform: scale(1.05); }
+        .progress { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); color: white; font-size: 18px; z-index: 1000; background: rgba(0,0,0,0.5); padding: 10px 20px; border-radius: 20px; }
+    </style>
+</head>
+<body>
+    <div class="progress" id="progress">1 / ${slides.length}</div>
+    <div class="slide-container">
+        ${slides.map((slide, index) => {
+            if (slide.isTitle) {
+                return `
+        <div class="slide ${index === 0 ? 'active' : ''}" data-index="${index}">
+            <div class="slide-title">
+                <h1>${escapeHtml(slide.title)}</h1>
+                ${slide.content.length > 0 ? `<p>${escapeHtml(slide.content[0])}</p>` : ''}
+            </div>
+        </div>`;
+            } else {
+                return `
+        <div class="slide ${index === 0 ? 'active' : ''}" data-index="${index}">
+            <div class="slide-content">
+                <div class="slide-header">
+                    <h2>${escapeHtml(slide.title)}</h2>
+                </div>
+                <div class="slide-body">
+                    ${slide.content.length > 0 ? `
+                        <ul>
+                            ${slide.content.map(line => `<li>${escapeHtml(line)}</li>`).join('')}
+                        </ul>
+                    ` : '<p style="color: #999; font-style: italic;">暂无内容</p>'}
+                </div>
+                <div class="slide-number">${index + 1} / ${slides.length}</div>
+            </div>
+        </div>`;
+            }
+        }).join('')}
+    </div>
+    <div class="controls">
+        <button onclick="prevSlide()">← 上一页</button>
+        <button onclick="nextSlide()">下一页 →</button>
+    </div>
+    <script>
+        let currentIndex = 0;
+        const slides = document.querySelectorAll('.slide');
+        const progress = document.getElementById('progress');
+
+        function showSlide(index) {
+            slides.forEach((slide, i) => {
+                slide.classList.toggle('active', i === index);
+            });
+            progress.textContent = (index + 1) + ' / ${slides.length}';
+        }
+
+        function nextSlide() {
+            currentIndex = (currentIndex + 1) % slides.length;
+            showSlide(currentIndex);
+        }
+
+        function prevSlide() {
+            currentIndex = (currentIndex - 1 + slides.length) % slides.length;
+            showSlide(currentIndex);
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight' || e.key === ' ') nextSlide();
+            if (e.key === 'ArrowLeft') prevSlide();
+        });
+    </scr` + `ipt>
+</body>
+</html>`;
+
+            const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+            const url = window.URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `slides_${Date.now()}.html`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            window.URL.revokeObjectURL(url);
+
+            log(`✅ HTML幻灯片生成成功，共 ${slides.length} 页`);
+            resolve();
+            });
+        }
+
+        // HTML转义
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // 记录日志
+        function log(message) {
+            const logArea = document.getElementById('logArea');
+            const time = new Date().toLocaleTimeString();
+            logArea.innerHTML += `<p>[${time}] ${message}</p>`;
+            logArea.scrollTop = logArea.scrollHeight;
+        }
+    </script>
+</body>
+</html>

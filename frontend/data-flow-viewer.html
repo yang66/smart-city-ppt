@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数据流查看器 - 需求分析详细日志</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .log-section {
+            border: 1px solid #e5e7eb;
+            border-radius: 0.5rem;
+            margin-bottom: 1rem;
+            overflow: hidden;
+        }
+        .log-header {
+            background: #f9fafb;
+            padding: 0.75rem 1rem;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .log-header:hover {
+            background: #f3f4f6;
+        }
+        .log-content {
+            padding: 1rem;
+            display: none;
+            background: white;
+        }
+        .log-content.show {
+            display: block;
+        }
+        .search-result {
+            background: #eff6ff;
+            border-left: 4px solid #3b82f6;
+            padding: 0.75rem;
+            margin-bottom: 0.5rem;
+            border-radius: 0.25rem;
+        }
+        pre {
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            font-size: 0.875rem;
+            line-height: 1.5;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen p-8">
+    <div class="max-w-6xl mx-auto">
+        <h1 class="text-3xl font-bold mb-6">🔍 数据流查看器 - 需求分析详细日志</h1>
+
+        <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+            <h2 class="text-xl font-semibold mb-4">会话列表</h2>
+            <div id="sessionList" class="space-y-2">
+                <div class="text-gray-500">加载中...</div>
+            </div>
+        </div>
+
+        <div id="logContainer" class="space-y-6">
+            <!-- 日志内容将在这里显示 -->
+        </div>
+    </div>
+
+    <script>
+        // 从 sessionStorage 获取所有日志
+        function loadLogs() {
+            const logs = [];
+            for (let i = 0; i < sessionStorage.length; i++) {
+                const key = sessionStorage.key(i);
+                if (key && key.startsWith('dataChain_log_')) {
+                    try {
+                        const log = JSON.parse(sessionStorage.getItem(key));
+                        logs.push(log);
+                    } catch (e) {
+                        console.error('解析日志失败:', key, e);
+                    }
+                }
+            }
+            // 按时间排序
+            return logs.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+        }
+
+        // 显示会话列表
+        function showSessionList(logs) {
+            const container = document.getElementById('sessionList');
+            if (logs.length === 0) {
+                container.innerHTML = '<div class="text-gray-500">暂无日志</div>';
+                return;
+            }
+
+            container.innerHTML = logs.map((log, index) => `
+                <div class="flex items-center justify-between p-3 bg-gray-50 rounded hover:bg-gray-100 cursor-pointer"
+                     onclick="showLogDetail(${index})">
+                    <div>
+                        <div class="font-semibold">${log.sessionId}</div>
+                        <div class="text-sm text-gray-500">${new Date(log.timestamp).toLocaleString('zh-CN')}</div>
+                    </div>
+                    <div class="text-sm">
+                        <span class="bg-blue-100 text-blue-800 px-2 py-1 rounded">
+                            ${log.events ? log.events.length : 0} 个事件
+                        </span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // 显示日志详情
+        function showLogDetail(index) {
+            const logs = loadLogs();
+            const log = logs[index];
+            const container = document.getElementById('logContainer');
+
+            if (!log || !log.events) {
+                container.innerHTML = '<div class="text-gray-500">该日志没有详细事件</div>';
+                return;
+            }
+
+            // 按事件类型分组
+            const eventGroups = {
+                '数据流': [],
+                'API调用': [],
+                '搜索': [],
+                '错误': []
+            };
+
+            log.events.forEach(event => {
+                if (event.type === 'DATA_FLOW') {
+                    eventGroups['数据流'].push(event);
+                } else if (event.type === 'API_CALL') {
+                    eventGroups['API调用'].push(event);
+                } else if (event.category === 'SEARCH' || event.event === 'web_search') {
+                    eventGroups['搜索'].push(event);
+                } else if (event.type === 'ERROR') {
+                    eventGroups['错误'].push(event);
+                }
+            });
+
+            let html = `<h2 class="text-2xl font-bold mb-4">会话详情: ${log.sessionId}</h2>`;
+
+            // 数据流部分
+            if (eventGroups['数据流'].length > 0) {
+                html += '<div class="log-section">';
+                html += '<div class="log-header" onclick="toggleContent(this)"><span class="font-semibold">📊 数据流 (' + eventGroups['数据流'].length + ')</span><span>▼</span></div>';
+                html += '<div class="log-content">';
+
+                eventGroups['数据流'].forEach(event => {
+                    html += '<div class="mb-4">';
+                    html += `<div class="text-sm text-gray-500">${new Date(event.timestamp).toLocaleTimeString('zh-CN')}</div>`;
+                    html += `<div><strong>${event.from}</strong> → <strong>${event.to}</strong></div>`;
+                    html += `<div class="text-sm">数据类型: ${event.dataType}</div>`;
+
+                    if (event.data && event.data.content) {
+                        const content = event.data.content;
+                        const preview = content.length > 200 ? content.substring(0, 200) + '...' : content;
+                        html += `<div class="mt-2 p-2 bg-gray-50 rounded text-sm">`;
+                        html += `<div class="font-semibold text-gray-700 mb-1">内容预览:</div>`;
+                        html += `<div class="text-gray-600">${preview}</div>`;
+                        if (content.length > 200) {
+                            html += `<button class="mt-2 text-blue-600 text-sm" onclick="this.nextElementSibling.classList.toggle('hidden')">显示完整内容</button>`;
+                            html += `<div class="hidden mt-2"><pre class="bg-white p-2 rounded border">${content}</pre></div>`;
+                        }
+                        html += `</div>`;
+                    }
+
+                    html += '</div>';
+                });
+
+                html += '</div></div>';
+            }
+
+            // API调用部分
+            if (eventGroups['API调用'].length > 0) {
+                html += '<div class="log-section">';
+                html += '<div class="log-header" onclick="toggleContent(this)"><span class="font-semibold">🔌 API调用 (' + eventGroups['API调用'].length + ')</span><span>▼</span></div>';
+                html += '<div class="log-content">';
+
+                eventGroups['API调用'].forEach(event => {
+                    html += '<div class="mb-4">';
+                    html += `<div class="text-sm text-gray-500">${new Date(event.timestamp).toLocaleTimeString('zh-CN')}</div>`;
+                    html += `<div><strong>${event.agentName}</strong> - ${event.endpoint}</div>`;
+
+                    if (event.data) {
+                        html += `<div class="mt-2 text-sm">`;
+                        if (event.data.promptLength) {
+                            html += `<div>Prompt长度: ${event.data.promptLength} 字符</div>`;
+                        }
+                        if (event.data.resultLength) {
+                            html += `<div>结果长度: ${event.data.resultLength} 字符</div>`;
+                        }
+                        if (event.data.provider) {
+                            html += `<div>提供商: ${event.data.provider}</div>`;
+                        }
+                        html += `</div>`;
+                    }
+
+                    html += '</div>';
+                });
+
+                html += '</div></div>';
+            }
+
+            // 搜索部分
+            if (eventGroups['搜索'].length > 0) {
+                html += '<div class="log-section">';
+                html += '<div class="log-header" onclick="toggleContent(this)"><span class="font-semibold">🔍 搜索结果 (' + eventGroups['搜索'].length + ')</span><span>▼</span></div>';
+                html += '<div class="log-content">';
+
+                eventGroups['搜索'].forEach(event => {
+                    html += '<div class="mb-4">';
+                    html += `<div class="text-sm text-gray-500">${new Date(event.timestamp).toLocaleTimeString('zh-CN')}</div>`;
+
+                    if (event.event === 'web_search') {
+                        html += `<div class="font-semibold text-blue-600">网络搜索</div>`;
+                        if (event.details) {
+                            html += `<div class="text-sm">场景: ${event.details.scenarioType}</div>`;
+                            html += `<div class="text-sm">主题: ${event.details.topic}</div>`;
+                            if (event.details.resultsCount !== undefined) {
+                                html += `<div class="text-sm">结果数: ${event.details.resultsCount}</div>`;
+                            }
+                        }
+                    }
+
+                    if (event.data && event.data.results) {
+                        html += '<div class="mt-2">';
+                        event.data.results.forEach((result, idx) => {
+                            html += `<div class="search-result">`;
+                            html += `<div class="font-semibold">${idx + 1}. ${result.title}</div>`;
+                            html += `<div class="text-sm text-gray-600">${result.snippet ? result.snippet.substring(0, 150) + '...' : '无摘要'}</div>`;
+                            html += `<div class="text-xs text-gray-500 mt-1">来源: ${result.provider} | <a href="${result.url}" target="_blank" class="text-blue-600">查看链接</a></div>`;
+                            html += `</div>`;
+                        });
+                        html += '</div>';
+                    }
+
+                    html += '</div>';
+                });
+
+                html += '</div></div>';
+            }
+
+            // 错误部分
+            if (eventGroups['错误'].length > 0) {
+                html += '<div class="log-section">';
+                html += '<div class="log-header" onclick="toggleContent(this)"><span class="font-semibold text-red-600">❌ 错误 (' + eventGroups['错误'].length + ')</span><span>▼</span></div>';
+                html += '<div class="log-content">';
+
+                eventGroups['错误'].forEach(event => {
+                    html += '<div class="mb-4 p-3 bg-red-50 border-l-4 border-red-500 rounded">';
+                    html += `<div class="text-sm text-gray-500">${new Date(event.timestamp).toLocaleTimeString('zh-CN')}</div>`;
+                    html += `<div class="font-semibold text-red-600">${event.agentName}</div>`;
+                    html += `<div class="text-sm">${event.errorMessage}</div>`;
+                    if (event.context) {
+                        html += `<div class="text-xs text-gray-500 mt-1">执行时间: ${event.context.executionTime}ms</div>`;
+                    }
+                    html += '</div>';
+                });
+
+                html += '</div></div>';
+            }
+
+            container.innerHTML = html;
+
+            // 滚动到详情
+            container.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function toggleContent(header) {
+            const content = header.nextElementSibling;
+            const arrow = header.querySelector('span:last-child');
+            content.classList.toggle('show');
+            arrow.textContent = content.classList.contains('show') ? '▲' : '▼';
+        }
+
+        // 页面加载时执行
+        window.addEventListener('DOMContentLoaded', () => {
+            const logs = loadLogs();
+            showSessionList(logs);
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agent系统诊断</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .card {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .status {
+            padding: 10px;
+            border-radius: 4px;
+            margin: 5px 0;
+        }
+        .success { background: #d4edda; color: #155724; }
+        .error { background: #f8d7da; color: #721c24; }
+        .warning { background: #fff3cd; color: #856404; }
+        .info { background: #d1ecf1; color: #0c5460; }
+        pre {
+            background: #f8f9fa;
+            padding: 10px;
+            border-radius: 4px;
+            overflow-x: auto;
+        }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-right: 10px;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔍 Agent系统诊断工具</h1>
+
+    <div class="card">
+        <h2>1. Agent系统加载检查</h2>
+        <div id="agent-check"></div>
+    </div>
+
+    <div class="card">
+        <h2>2. 主应用状态检查</h2>
+        <div id="app-check"></div>
+    </div>
+
+    <div class="card">
+        <h2>3. 执行测试</h2>
+        <button onclick="testAgentSystem()">测试Agent系统</button>
+        <button onclick="openMainApp()">打开主应用</button>
+        <div id="test-result"></div>
+    </div>
+
+    <div class="card">
+        <h2>4. 控制台日志</h2>
+        <p>请查看浏览器控制台 (F12) 的详细日志</p>
+    </div>
+
+    <!-- 加载所有Agent文件 -->
+    <script src="js/agents/DataChainLogger.js"></script>
+    <script src="js/agents/BaseAgent.js"></script>
+    <script src="js/agents/DataCollectionAgent.js"></script>
+    <script src="js/agents/RequirementAnalysisAgent.js"></script>
+    <script src="js/agents/SolutionDesignAgent.js"></script>
+    <script src="js/agents/OutlineGenerationAgent.js"></script>
+    <script src="js/agents/DetailWritingAgent.js"></script>
+    <script src="js/agents/PPTGenerationAgent.js"></script>
+    <script src="js/agents/AgentOrchestrator.js"></script>
+    <script src="js/agents/DataChainVisualization.js"></script>
+    <script src="js/agents/index.js"></script>
+
+    <script>
+        // 检查Agent系统
+        function checkAgentSystem() {
+            const container = document.getElementById('agent-check');
+            let html = '';
+
+            // 检查 window.AgentSystem
+            if (typeof window.AgentSystem !== 'undefined') {
+                html += '<div class="status success">✅ window.AgentSystem 已加载</div>';
+
+                // 检查各个类
+                const classes = [
+                    'BaseAgent',
+                    'DataCollectionAgent',
+                    'RequirementAnalysisAgent',
+                    'SolutionDesignAgent',
+                    'OutlineGenerationAgent',
+                    'DetailWritingAgent',
+                    'PPTGenerationAgent',
+                    'AgentOrchestrator',
+                    'DataChainLogger'
+                ];
+
+                classes.forEach(cls => {
+                    if (window.AgentSystem[cls]) {
+                        html += `<div class="status success">✅ ${cls} 可用</div>`;
+                    } else {
+                        html += `<div class="status error">❌ ${cls} 不可用</div>`;
+                    }
+                });
+            } else {
+                html += '<div class="status error">❌ window.AgentSystem 未加载</div>';
+            }
+
+            container.innerHTML = html;
+        }
+
+        // 检查主应用状态
+        function checkAppStatus() {
+            const container = document.getElementById('app-check');
+            let html = '';
+
+            // 检查是否有Vue实例
+            try {
+                const app = document.getElementById('app');
+                if (app && app.__vue_app__) {
+                    html += '<div class="status success">✅ 主应用Vue实例存在</div>';
+
+                    // 尝试访问orchestrator
+                    if (window.orchestrator) {
+                        html += '<div class="status success">✅ window.orchestrator 存在</div>';
+                        html += `<div class="status info">📊 日志数量: ${window.orchestrator.logger?.logs.length || 0}</div>`;
+                    } else {
+                        html += '<div class="status warning">⚠️ window.orchestrator 不存在</div>';
+                        html += '<div class="status info">💡 需要在主应用中执行操作才能初始化orchestrator</div>';
+                    }
+                } else {
+                    html += '<div class="status warning">⚠️ 主应用未运行或未在首页</div>';
+                }
+            } catch (e) {
+                html += `<div class="status error">❌ 检查失败: ${e.message}</div>`;
+            }
+
+            container.innerHTML = html;
+        }
+
+        // 测试Agent系统
+        function testAgentSystem() {
+            const container = document.getElementById('test-result');
+            container.innerHTML = '<div class="status info">⏳ 正在测试...</div>';
+
+            try {
+                // 创建模拟的rootInstance
+                const mockRootInstance = {
+                    callAI: async (prompt) => {
+                        return '测试响应';
+                    }
+                };
+
+                // 初始化orchestrator
+                const orchestrator = new AgentOrchestrator(mockRootInstance);
+                orchestrator.initializeAgents();
+
+                let html = '<div class="status success">✅ AgentOrchestrator 创建成功</div>';
+                html += `<div class="status success">✅ 已注册 ${Object.keys(orchestrator.agents).length} 个Agent</div>`;
+
+                // 记录到window
+                window.testOrchestrator = orchestrator;
+
+                html += '<div class="status info">💡 测试orchestrator已保存到 window.testOrchestrator</div>';
+
+                container.innerHTML = html;
+            } catch (e) {
+                container.innerHTML = `<div class="status error">❌ 测试失败: ${e.message}</div>`;
+                console.error(e);
+            }
+        }
+
+        // 打开主应用
+        function openMainApp() {
+            window.open('index.html', '_blank');
+        }
+
+        // 页面加载时检查
+        window.addEventListener('load', () => {
+            console.log('🔍 诊断页面加载完成');
+            console.log('检查 window.AgentSystem:', window.AgentSystem);
+            checkAgentSystem();
+            checkAppStatus();
+        });
+
+        // 定期刷新状态
+        setInterval(() => {
+            checkAppStatus();
+        }, 3000);
+    </script>
+</body>
+</html>

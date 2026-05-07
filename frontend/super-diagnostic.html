@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>超级诊断工具</title>
+    <style>
+        body {
+            font-family: 'Consolas', monospace;
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 20px;
+            margin: 0;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        .header {
+            background: #2d2d30;
+            padding: 20px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            border: 2px solid #f44747;
+        }
+        .header h1 {
+            color: #f44747;
+            margin: 0 0 10px 0;
+        }
+        .section {
+            background: #252526;
+            border: 1px solid #3e3e42;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+        .section-header {
+            background: #2d2d30;
+            padding: 15px;
+            border-bottom: 1px solid #3e3e42;
+        }
+        .section-title {
+            color: #dcdcaa;
+            font-weight: bold;
+        }
+        .section-content {
+            padding: 15px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th, td {
+            padding: 10px;
+            text-align: left;
+            border-bottom: 1px solid #3e3e42;
+            font-size: 13px;
+        }
+        th {
+            background: #2d2d30;
+            color: #9cdcfe;
+        }
+        tr:hover {
+            background: #2d2d30;
+        }
+        .key-name {
+            color: #9cdcfe;
+            font-family: monospace;
+        }
+        .key-value {
+            max-width: 300px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .key-length {
+            color: #808080;
+        }
+        .badge {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 3px;
+            font-size: 11px;
+            font-weight: bold;
+        }
+        .badge-ok {
+            background: #4ec9b0;
+            color: #1e1e1e;
+        }
+        .badge-warning {
+            background: #ce9178;
+            color: #1e1e1e;
+        }
+        .content-box {
+            background: #1e1e1e;
+            padding: 15px;
+            border-radius: 3px;
+            margin-top: 10px;
+            max-height: 300px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            word-break: break-word;
+            font-size: 12px;
+        }
+        .alert {
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 15px;
+        }
+        .alert-error {
+            background: #f44747;
+            color: #fff;
+        }
+        .alert-warning {
+            background: #ce9178;
+            color: #1e1e1e;
+        }
+        .alert-info {
+            background: #0e639c;
+            color: #fff;
+        }
+        .alert-success {
+            background: #4ec9b0;
+            color: #1e1e1e;
+        }
+        pre {
+            background: #0d0d0d;
+            padding: 10px;
+            border-radius: 3px;
+            overflow-x: auto;
+            font-size: 12px;
+        }
+        .btn {
+            background: #f44747;
+            color: #fff;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 3px;
+            cursor: pointer;
+            margin-right: 10px;
+        }
+        .btn:hover {
+            background: #ff5555;
+        }
+        .btn-secondary {
+            background: #3e3e42;
+            color: #d4d4d4;
+        }
+        .btn-secondary:hover {
+            background: #4e4e52;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🚨 超级诊断工具</h1>
+            <p style="color: #808080; margin: 10px 0 15px 0;">全面诊断浏览器中的所有数据，找出为什么看不到项目数据</p>
+            <button class="btn" onclick="runFullDiagnostic()">🔍 运行完整诊断</button>
+            <button class="btn btn-secondary" onclick="showAllKeys()">🔑 显示所有LocalStorage键</button>
+            <button class="btn btn-secondary" onclick="exportDiagnostic()">💾 导出诊断报告</button>
+        </div>
+
+        <div id="result"></div>
+    </div>
+
+    <script>
+        console.log('='.repeat(70));
+        console.log('🚨 超级诊断工具启动');
+        console.log('时间:', new Date().toLocaleString());
+        console.log('='.repeat(70));
+
+        function runFullDiagnostic() {
+            const result = document.getElementById('result');
+            result.innerHTML = '<p style="color: #808080;">正在诊断...</p>';
+
+            let html = '';
+            let issues = [];
+            let warnings = [];
+
+            console.log('\n[诊断1] 检查所有 localStorage 键...');
+            const allKeys = Object.keys(localStorage);
+            console.log('  找到', allKeys.length, '个键');
+
+            // 1. 显示所有键
+            html += '<div class="section">';
+            html += '<div class="section-header"><span class="section-title">📦 LocalStorage 中的所有键 (' + allKeys.length + ' 个)</span></div>';
+            html += '<div class="section-content">';
+            html += '<table>';
+            html += '<tr><th width="250">键名</th><th width="100">长度</th><th>类型</th><th>预览</th></tr>';
+
+            allKeys.forEach(key => {
+                const value = localStorage.getItem(key);
+                const length = value ? value.length : 0;
+                let type = '空值';
+                let preview = '(空)';
+
+                if (value && value.length > 0) {
+                    try {
+                        const parsed = JSON.parse(value);
+                        if (typeof parsed === 'object' && parsed !== null) {
+                            type = 'JSON对象';
+                            preview = JSON.stringify(parsed).substring(0, 50) + '...';
+                        } else {
+                            type = 'JSON字符串';
+                            preview = value.substring(0, 50);
+                        }
+                    } catch (e) {
+                        type = '字符串';
+                        preview = value.substring(0, 50);
+                    }
+                }
+
+                // 高亮重要键
+                const isImportant = key.includes('project') || key.includes('stage') || key.includes('api');
+                const style = isImportant ? 'background: #264f78;' : '';
+
+                html += `<tr style="${style}">
+                    <td class="key-name">${key}</td>
+                    <td class="key-length">${length.toLocaleString()}</td>
+                    <td><span class="badge ${type === '空值' ? 'badge-warning' : 'badge-ok'}">${type}</span></td>
+                    <td class="key-value">${preview}</td>
+                </tr>`;
+
+                console.log(`  - ${key}: ${length} 字符 (${type})`);
+            });
+
+            html += '</table></div></div>';
+
+            // 2. 检查关键键
+            console.log('\n[诊断2] 检查关键键...');
+            html += '<div class="section">';
+            html += '<div class="section-header"><span class="section-title">🔑 关键键检查</span></div>';
+            html += '<div class="section-content">';
+
+            const criticalKeys = [
+                'smartcity_projectData',
+                'smartcity_currentStage',
+                'api_provider',
+                'api_key',
+                'dataChainLogger'
+            ];
+
+            html += '<table>';
+            html += '<tr><th>键名</th><th>状态</th><th>说明</th></tr>';
+
+            criticalKeys.forEach(key => {
+                const exists = localStorage.getItem(key) !== null;
+                const hasContent = exists && localStorage.getItem(key).length > 0;
+                let status = '';
+                let desc = '';
+
+                if (!exists) {
+                    status = '<span class="badge badge-warning">不存在</span>';
+                    desc = '❌ 此键不存在于 localStorage';
+                    issues.push(`关键键 "${key}" 不存在`);
+                } else if (!hasContent) {
+                    status = '<span class="badge badge-warning">空值</span>';
+                    desc = '⚠️ 键存在但内容为空';
+                    warnings.push(`关键键 "${key}" 为空`);
+                } else {
+                    status = '<span class="badge badge-ok">✓ 正常</span>';
+                    desc = '✅ 键存在且有内容';
+                }
+
+                html += `<tr>
+                    <td class="key-name">${key}</td>
+                    <td>${status}</td>
+                    <td>${desc}</td>
+                </tr>`;
+            });
+
+            html += '</table></div></div>';
+
+            // 3. 详细检查 projectData
+            console.log('\n[诊断3] 详细检查项目数据...');
+            const projectDataJson = localStorage.getItem('smartcity_projectData');
+
+            if (!projectDataJson) {
+                html += '<div class="alert alert-error">';
+                html += '<h3>❌ 未找到项目数据 (smartcity_projectData)</h3>';
+                html += '<p><strong>这意味着：</strong></p>';
+                html += '<ol>';
+                html += '<li>你还没有在主页面填写项目信息，或</li>';
+                html += '<li>填写了但没有点击"保存"按钮，或</li>';
+                html += '<li>使用的是不同的端口/域名（localStorage 不跨域共享）</li>';
+                html += '</ol>';
+                html += '<p><strong>解决步骤：</strong></p>';
+                html += '<ol>';
+                html += '<li>打开主页面：<code>http://localhost:8000/index.html</code></li>';
+                html += '<li>填写项目基本信息（项目名称、场景类型等）</li>';
+                html += '<li><strong>点击"保存"按钮</strong>（重要！）</li>';
+                html += '<li>运行"资料收集"或"需求分析"阶段</li>';
+                html += '<li>回到本页面点击"运行完整诊断"</li>';
+                html += '</ol>';
+                html += '</div>';
+                issues.push('smartcity_projectData 不存在');
+            } else {
+                console.log('  ✓ 找到 projectDataJson，长度:', projectDataJson.length);
+
+                try {
+                    const projectData = JSON.parse(projectDataJson);
+                    console.log('  ✓ JSON 解析成功');
+                    console.log('  键:', Object.keys(projectData));
+
+                    html += '<div class="alert alert-success">';
+                    html += '<h3>✅ 找到项目数据</h3>';
+                    html += '</div>';
+
+                    // 显示字段详情
+                    html += '<div class="section">';
+                    html += '<div class="section-header"><span class="section-title">📋 项目数据字段详情</span></div>';
+                    html += '<div class="section-content">';
+                    html += '<table>';
+                    html += '<tr><th>字段</th><th>长度</th><th>状态</th></tr>';
+
+                    const fields = [
+                        { key: 'name', label: '项目名称' },
+                        { key: 'scenarioType', label: '场景类型' },
+                        { key: 'budget', label: '预算' },
+                        { key: 'location', label: '地理位置' },
+                        { key: 'timeline', label: '项目周期' },
+                        { key: 'stakeholders', label: '利益相关者' },
+                        { key: 'solutionStrategy', label: '方案策略' },
+                        { key: 'mergedAnalysisContent', label: '文档分析内容' },
+                        { key: 'requirementAnalysis', label: '需求分析结果' },
+                        { key: 'webSearchResults', label: '网络搜索结果' }
+                    ];
+
+                    fields.forEach(field => {
+                        const value = projectData[field.key] || '';
+                        const length = value.length;
+                        let status = '';
+                        let color = '';
+
+                        if (field.key === 'mergedAnalysisContent' || field.key === 'requirementAnalysis') {
+                            if (length === 0) {
+                                status = '❌ 空';
+                                color = '#f44747';
+                                warnings.push(`${field.label} 为空`);
+                            } else if (length < 1000) {
+                                status = '⚠️ 太少';
+                                color = '#ce9178';
+                                warnings.push(`${field.label} 数据太少 (${length} 字符)`);
+                            } else {
+                                status = '✓ 充足';
+                                color = '#4ec9b0';
+                            }
+                        } else {
+                            status = length > 0 ? '✓ 有值' : '⚠️ 空';
+                            color = length > 0 ? '#4ec9b0' : '#ce9178';
+                        }
+
+                        html += `<tr>
+                            <td style="color: #9cdcfe;">${field.label}</td>
+                            <td style="color: ${color};">${length.toLocaleString()} 字符</td>
+                            <td><span style="color: ${color};">${status}</span></td>
+                        </tr>`;
+
+                        console.log(`  - ${field.label}: ${length} 字符`);
+                    });
+
+                    html += '</table></div></div>';
+
+                    // 显示完整内容预览
+                    const mergedLen = (projectData.mergedAnalysisContent || '').length;
+                    const reqLen = (projectData.requirementAnalysis || '').length;
+                    const searchLen = (projectData.webSearchResults || '').length;
+                    const totalLen = mergedLen + reqLen + searchLen;
+
+                    html += '<div class="section">';
+                    html += '<div class="section-header"><span class="section-title">📄 内容预览（前500字符）</span></div>';
+                    html += '<div class="section-content">';
+
+                    if (mergedLen > 0) {
+                        html += '<h4 style="color: #dcdcaa; margin-bottom: 10px;">文档分析内容</h4>';
+                        html += `<div class="content-box">${projectData.mergedAnalysisContent.substring(0, 500)}${mergedLen > 500 ? '...' : ''}</div>`;
+                    }
+
+                    if (reqLen > 0) {
+                        html += '<h4 style="color: #dcdcaa; margin: 20px 0 10px;">需求分析结果</h4>';
+                        html += `<div class="content-box">${projectData.requirementAnalysis.substring(0, 500)}${reqLen > 500 ? '...' : ''}</div>`;
+                    }
+
+                    if (searchLen > 0) {
+                        html += '<h4 style="color: #dcdcaa; margin: 20px 0 10px;">网络搜索结果</h4>';
+                        html += `<div class="content-box">${projectData.webSearchResults.substring(0, 500)}${searchLen > 500 ? '...' : ''}</div>`;
+                    }
+
+                    html += '</div></div>';
+
+                    // 数据质量评估
+                    html += '<div class="section">';
+                    html += '<div class="section-header"><span class="section-title">📊 数据质量评估</span></div>';
+                    html += '<div class="section-content">';
+
+                    if (totalLen === 0) {
+                        html += '<div class="alert alert-error">❌ 数据为空 - 请运行相关阶段生成数据</div>';
+                    } else if (totalLen < 1000) {
+                        html += '<div class="alert alert-warning">⚠️ 数据严重不足 - 当前仅 ' + totalLen.toLocaleString() + ' 字符，建议至少 8000+ 字符</div>';
+                    } else if (totalLen < 5000) {
+                        html += '<div class="alert alert-warning">⚠️ 数据偏少 - 当前 ' + totalLen.toLocaleString() + ' 字符，建议补充内容</div>';
+                    } else {
+                        html += '<div class="alert alert-success">✅ 数据充足 - 当前 ' + totalLen.toLocaleString() + ' 字符，可以进行方案设计</div>';
+                    }
+
+                    html += '</div></div>';
+
+                } catch (e) {
+                    console.error('  ❌ JSON 解析失败:', e);
+                    html += '<div class="alert alert-error">';
+                    html += '<h3>❌ JSON 解析失败</h3>';
+                    html += '<p>错误: ' + e.message + '</p>';
+                    html += '<p>原始数据长度: ' + projectDataJson.length + ' 字符</p>';
+                    html += '<details><summary>查看原始数据</summary><pre>' + projectDataJson.substring(0, 1000) + '...</pre></details>';
+                    html += '</div>';
+                    issues.push('JSON 解析失败: ' + e.message);
+                }
+            }
+
+            // 4. 总结
+            console.log('\n[诊断4] 生成总结...');
+            html += '<div class="section">';
+            html += '<div class="section-header"><span class="section-title">📝 诊断总结</span></div>';
+            html += '<div class="section-content">';
+
+            if (issues.length === 0 && warnings.length === 0) {
+                html += '<div class="alert alert-success">✅ 未发现问题！数据状态良好。</div>';
+            } else {
+                if (issues.length > 0) {
+                    html += '<div class="alert alert-error">';
+                    html += '<h4>❌ 发现问题 (' + issues.length + ' 个)</h4>';
+                    html += '<ul>';
+                    issues.forEach(issue => {
+                        html += '<li>' + issue + '</li>';
+                    });
+                    html += '</ul></div>';
+                }
+
+                if (warnings.length > 0) {
+                    html += '<div class="alert alert-warning">';
+                    html += '<h4>⚠️ 警告 (' + warnings.length + ' 个)</h4>';
+                    html += '<ul>';
+                    warnings.forEach(warning => {
+                        html += '<li>' + warning + '</li>';
+                    });
+                    html += '</ul></div>';
+                }
+            }
+
+            html += '<div class="alert alert-info">';
+            html += '<h4>💡 下一步操作建议</h4>';
+            html += '<ol>';
+            html += '<li>如果显示"未找到项目数据"：去主页面填写信息并保存</li>';
+            html += '<li>如果显示"数据为空"：运行"资料收集"和"需求分析"阶段</li>';
+            html += '<li>如果显示"数据太少"：补充更多文档或重新分析</li>';
+            html += '<li>如果数据充足：可以开始方案设计了！</li>';
+            html += '</ol>';
+            html += '</div>';
+
+            html += '</div></div>';
+
+            result.innerHTML = html;
+
+            console.log('\n[诊断完成]');
+            console.log('  问题数:', issues.length);
+            console.log('  警告数:', warnings.length);
+            console.log('='.repeat(70));
+        }
+
+        function showAllKeys() {
+            const allKeys = Object.keys(localStorage);
+            let msg = 'LocalStorage 中的所有键 (' + allKeys.length + ' 个):\n\n';
+
+            allKeys.forEach((key, index) => {
+                const value = localStorage.getItem(key);
+                const length = value ? value.length : 0;
+                msg += `${index + 1}. ${key} (${length.toLocaleString()} 字符)\n`;
+            });
+
+            alert(msg);
+        }
+
+        function exportDiagnostic() {
+            const allKeys = Object.keys(localStorage);
+            let report = '======================================\n';
+            report += '智慧城市项目 - 数据诊断报告\n';
+            report += '======================================\n';
+            report += '生成时间: ' + new Date().toLocaleString() + '\n';
+            report += '页面地址: ' + window.location.href + '\n';
+            report += '\n';
+
+            report += '【LocalStorage 键统计】\n';
+            report += '总键数: ' + allKeys.length + '\n\n';
+
+            report += '【所有键详情】\n';
+            allKeys.forEach(key => {
+                const value = localStorage.getItem(key);
+                const length = value ? value.length : 0;
+                report += `- ${key}: ${length.toLocaleString()} 字符\n`;
+            });
+
+            report += '\n【项目数据详情】\n';
+            const projectDataJson = localStorage.getItem('smartcity_projectData');
+            if (projectDataJson) {
+                report += '✅ 项目数据存在\n';
+                report += '原始数据长度: ' + projectDataJson.length + ' 字符\n\n';
+                report += '完整JSON:\n';
+                report += projectDataJson;
+            } else {
+                report += '❌ 项目数据不存在\n';
+            }
+
+            const blob = new Blob([report], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = '诊断报告_' + new Date().toISOString().slice(0,19).replace(/:/g,'-') + '.txt';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            console.log('✅ 诊断报告已导出');
+        }
+
+        // 页面加载时自动运行
+        window.onload = function() {
+            console.log('✅ 页面已加载，自动运行诊断...\n');
+            runFullDiagnostic();
+        };
+    </script>
+</body>
+</html>

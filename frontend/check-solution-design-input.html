@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>方案设计输入检查工具</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .header {
+            background: #2d2d30;
+            padding: 20px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+        }
+
+        .header h1 {
+            color: #4ec9b0;
+            margin-bottom: 10px;
+        }
+
+        .refresh-btn {
+            background: #0e639c;
+            color: #fff;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 3px;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+
+        .refresh-btn:hover {
+            background: #1177bb;
+        }
+
+        .section {
+            background: #252526;
+            border: 1px solid #3e3e42;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+
+        .section-header {
+            background: #2d2d30;
+            padding: 15px;
+            border-bottom: 1px solid #3e3e42;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .section-title {
+            color: #dcdcaa;
+            font-weight: bold;
+        }
+
+        .section-content {
+            padding: 15px;
+        }
+
+        .field-row {
+            display: flex;
+            padding: 10px 0;
+            border-bottom: 1px solid #3e3e42;
+        }
+
+        .field-row:last-child {
+            border-bottom: none;
+        }
+
+        .field-name {
+            width: 200px;
+            color: #9cdcfe;
+            flex-shrink: 0;
+        }
+
+        .field-value {
+            flex: 1;
+            color: #d4d4d4;
+            word-break: break-all;
+        }
+
+        .field-value.empty {
+            color: #ce9178;
+            font-style: italic;
+        }
+
+        .field-value.has-data {
+            color: #4ec9b0;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 3px;
+            font-size: 11px;
+            font-weight: bold;
+        }
+
+        .badge-success {
+            background: #4ec9b0;
+            color: #1e1e1e;
+        }
+
+        .badge-warning {
+            background: #ce9178;
+            color: #1e1e1e;
+        }
+
+        .badge-error {
+            background: #f44747;
+            color: #fff;
+        }
+
+        .preview-box {
+            background: #1e1e1e;
+            padding: 15px;
+            border-radius: 3px;
+            margin-top: 10px;
+            max-height: 200px;
+            overflow-y: auto;
+            font-size: 12px;
+            line-height: 1.6;
+            white-space: pre-wrap;
+        }
+
+        .status-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .status-table th,
+        .status-table td {
+            padding: 10px;
+            text-align: left;
+            border-bottom: 1px solid #3e3e42;
+        }
+
+        .status-table th {
+            background: #2d2d30;
+            color: #9cdcfe;
+        }
+
+        .status-table tr:hover {
+            background: #2d2d30;
+        }
+
+        .alert {
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+        }
+
+        .alert-warning {
+            background: #ce9178;
+            color: #1e1e1e;
+        }
+
+        .alert-success {
+            background: #4ec9b0;
+            color: #1e1e1e;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔍 方案设计输入检查工具</h1>
+            <p style="color: #808080;">检查方案设计阶段所需的所有输入参数</p>
+            <button class="refresh-btn" onclick="checkInputs()">🔄 刷新检查</button>
+        </div>
+
+        <div id="alert-container"></div>
+
+        <!-- 基本项目信息 -->
+        <div class="section">
+            <div class="section-header">
+                <span class="section-title">📋 基本项目信息</span>
+            </div>
+            <div class="section-content">
+                <table class="status-table">
+                    <thead>
+                        <tr>
+                            <th width="200">字段名</th>
+                            <th width="100">状态</th>
+                            <th>值</th>
+                        </tr>
+                    </thead>
+                    <tbody id="basic-fields">
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 内容数据检查 -->
+        <div class="section">
+            <div class="section-header">
+                <span class="section-title">📊 内容数据检查</span>
+            </div>
+            <div class="section-content">
+                <table class="status-table">
+                    <thead>
+                        <tr>
+                            <th width="250">数据项</th>
+                            <th width="100">长度</th>
+                            <th width="100">状态</th>
+                            <th>说明</th>
+                        </tr>
+                    </thead>
+                    <tbody id="content-fields">
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- API配置检查 -->
+        <div class="section">
+            <div class="section-header">
+                <span class="section-title">⚙️ API配置检查</span>
+            </div>
+            <div class="section-content">
+                <table class="status-table">
+                    <thead>
+                        <tr>
+                            <th width="200">配置项</th>
+                            <th width="100">状态</th>
+                            <th>值</th>
+                        </tr>
+                    </thead>
+                    <tbody id="api-config">
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 数据预览 -->
+        <div class="section">
+            <div class="section-header">
+                <span class="section-title">📝 数据预览（前500字符）</span>
+            </div>
+            <div class="section-content">
+                <h3 style="color: #dcdcaa; margin-bottom: 10px;">mergedAnalysisContent</h3>
+                <div class="preview-box" id="merged-preview">等待加载...</div>
+
+                <h3 style="color: #dcdcaa; margin: 20px 0 10px;">requirementAnalysis</h3>
+                <div class="preview-box" id="requirement-preview">等待加载...</div>
+
+                <h3 style="color: #dcdcaa; margin: 20px 0 10px;">webSearchResults</h3>
+                <div class="preview-box" id="search-preview">等待加载...</div>
+            </div>
+        </div>
+
+        <!-- 发送给后端的数据 -->
+        <div class="section">
+            <div class="section-header">
+                <span class="section-title">📡 将发送给后端的数据结构</span>
+            </div>
+            <div class="section-content">
+                <div class="preview-box" id="backend-data-preview" style="max-height: 400px;">等待加载...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function checkInputs() {
+            // 读取项目数据
+            const projectDataJson = localStorage.getItem('smartcity_projectData');
+            const projectData = projectDataJson ? JSON.parse(projectDataJson) : {};
+
+            // 读取API配置
+            const apiProvider = localStorage.getItem('api_provider') || '';
+            const apiKey = localStorage.getItem('api_key') || '';
+            const baseUrl = localStorage.getItem('api_base_url') || '';
+            const model = localStorage.getItem('api_model') || '';
+
+            // 检查基本字段
+            const basicFields = [
+                { name: 'project_name', value: projectData.name, label: '项目名称' },
+                { name: 'scenario_type', value: projectData.scenarioType, label: '场景类型' },
+                { name: 'budget', value: projectData.budget, label: '预算' },
+                { name: 'timeline', value: projectData.timeline, label: '项目周期' },
+                { name: 'location', value: projectData.location, label: '地理位置' },
+                { name: 'stakeholders', value: projectData.stakeholders, label: '利益相关者' },
+                { name: 'solution_strategy', value: projectData.solutionStrategy, label: '方案策略' }
+            ];
+
+            const basicFieldsHtml = basicFields.map(field => {
+                const hasValue = field.value && field.value.length > 0;
+                const statusBadge = hasValue
+                    ? '<span class="badge badge-success">✓</span>'
+                    : '<span class="badge badge-warning">✗</span>';
+                const valueClass = hasValue ? 'field-value has-data' : 'field-value empty';
+                const valueText = hasValue ? field.value : '(未填写)';
+
+                return `
+                    <tr>
+                        <td style="color: #9cdcfe;">${field.label}</td>
+                        <td>${statusBadge}</td>
+                        <td class="${valueClass}">${valueText}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            document.getElementById('basic-fields').innerHTML = basicFieldsHtml;
+
+            // 检查内容数据
+            const mergedLength = (projectData.mergedAnalysisContent || '').length;
+            const requirementLength = (projectData.requirementAnalysis || '').length;
+            const searchLength = (projectData.webSearchResults || '').length;
+
+            const contentFields = [
+                {
+                    name: 'mergedAnalysisContent',
+                    length: mergedLength,
+                    status: mergedLength > 0,
+                    desc: '文档分析结果（来自资料收集阶段）'
+                },
+                {
+                    name: 'requirementAnalysis',
+                    length: requirementLength,
+                    status: requirementLength > 0,
+                    desc: '需求分析结果（来自需求分析阶段）'
+                },
+                {
+                    name: 'webSearchResults',
+                    length: searchLength,
+                    status: searchLength > 0,
+                    desc: '网络搜索结果（来自需求分析阶段）'
+                }
+            ];
+
+            const contentFieldsHtml = contentFields.map(field => {
+                const statusBadge = field.status
+                    ? '<span class="badge badge-success">✓</span>'
+                    : '<span class="badge badge-warning">✗</span>';
+                const statusText = field.status ? '有数据' : '无数据';
+
+                return `
+                    <tr>
+                        <td style="color: #9cdcfe;">${field.name}</td>
+                        <td style="color: #d4d4d4;">${field.length.toLocaleString()} 字符</td>
+                        <td>${statusBadge}</td>
+                        <td style="color: #808080; font-size: 12px;">${field.desc}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            document.getElementById('content-fields').innerHTML = contentFieldsHtml;
+
+            // 检查API配置
+            const apiConfig = [
+                { name: 'API Provider', value: apiProvider },
+                { name: 'API Key', value: apiKey ? apiKey.substring(0, 20) + '...' : '' },
+                { name: 'Base URL', value: baseUrl },
+                { name: 'Model', value: model }
+            ];
+
+            const apiConfigHtml = apiConfig.map(config => {
+                const hasValue = config.value && config.value.length > 0;
+                const statusBadge = hasValue
+                    ? '<span class="badge badge-success">✓</span>'
+                    : '<span class="badge badge-warning">✗</span>';
+                const valueClass = hasValue ? 'field-value has-data' : 'field-value empty';
+                const valueText = hasValue ? config.value : '(未配置)';
+
+                return `
+                    <tr>
+                        <td style="color: #9cdcfe;">${config.name}</td>
+                        <td>${statusBadge}</td>
+                        <td class="${valueClass}">${valueText}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            document.getElementById('api-config').innerHTML = apiConfigHtml;
+
+            // 数据预览
+            const merged = projectData.mergedAnalysisContent || '';
+            const requirement = projectData.requirementAnalysis || '';
+            const search = projectData.webSearchResults || '';
+
+            document.getElementById('merged-preview').textContent =
+                merged.length > 0 ? merged.substring(0, 500) + (merged.length > 500 ? '...' : '') : '(无数据)';
+            document.getElementById('merged-preview').style.color = merged.length > 0 ? '#4ec9b0' : '#ce9178';
+
+            document.getElementById('requirement-preview').textContent =
+                requirement.length > 0 ? requirement.substring(0, 500) + (requirement.length > 500 ? '...' : '') : '(无数据)';
+            document.getElementById('requirement-preview').style.color = requirement.length > 0 ? '#4ec9b0' : '#ce9178';
+
+            document.getElementById('search-preview').textContent =
+                search.length > 0 ? search.substring(0, 500) + (search.length > 500 ? '...' : '') : '(无数据)';
+            document.getElementById('search-preview').style.color = search.length > 0 ? '#4ec9b0' : '#ce9178';
+
+            // 构建将发送给后端的数据
+            const backendRequestData = {
+                // 基本项目信息
+                name: projectData.name || '(未填写)',
+                scenarioType: projectData.scenarioType || '(未填写)',
+                budget: projectData.budget || '(未填写)',
+                location: projectData.location || '(未填写)',
+                timeline: projectData.timeline || '(未填写)',
+                stakeholders: projectData.stakeholders || '(未填写)',
+                solutionStrategy: projectData.solutionStrategy || '(未填写)',
+                // 重要：文档分析内容
+                mergedAnalysisContent: projectData.mergedAnalysisContent || '',
+                // 需求分析结果
+                requirementAnalysis: projectData.requirementAnalysis || '',
+                // 网络搜索结果
+                webSearchResults: projectData.webSearchResults || '',
+                // AI配置
+                apiProvider: apiProvider || 'glm',
+                apiKey: apiKey || '',
+                baseUrl: baseUrl || 'https://open.bigmodel.cn/api/paas/v4',
+                model: model || 'glm-4-plus'
+            };
+
+            document.getElementById('backend-data-preview').textContent =
+                JSON.stringify(backendRequestData, null, 2);
+
+            // 显示警告
+            const alerts = [];
+            const alertContainer = document.getElementById('alert-container');
+            alertContainer.innerHTML = '';
+
+            if (!projectData.name) {
+                alerts.push('⚠️ 项目名称未填写，这是必填字段！');
+            }
+            if (!projectData.scenarioType) {
+                alerts.push('⚠️ 场景类型未选择，这是必填字段！');
+            }
+            if (mergedLength === 0 && requirementLength === 0) {
+                alerts.push('⚠️ 缺少文档分析和需求分析结果，建议先完成资料收集和需求分析阶段！');
+            }
+
+            if (alerts.length > 0) {
+                alertContainer.innerHTML = '<div class="alert alert-warning">' + alerts.join('<br>') + '</div>';
+            } else {
+                alertContainer.innerHTML = '<div class="alert alert-success">✅ 所有必需字段已填写，可以进行方案设计！</div>';
+            }
+        }
+
+        // 页面加载时自动检查
+        window.onload = function() {
+            checkInputs();
+        };
+    </script>
+</body>
+</html>

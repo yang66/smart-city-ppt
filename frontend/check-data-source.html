@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>数据来源检查</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .result {
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .alert {
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+        }
+        .alert-warning {
+            background: #fff3cd;
+            border-left: 5px solid #ffc107;
+            color: #856404;
+        }
+        .alert-success {
+            background: #d4edda;
+            border-left: 5px solid #28a745;
+            color: #155724;
+        }
+        .alert-error {
+            background: #f8d7da;
+            border-left: 5px solid #dc3545;
+            color: #721c24;
+        }
+        .btn {
+            background: #dc3545;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-right: 10px;
+        }
+        .btn:hover {
+            background: #c82333;
+        }
+        .btn-secondary {
+            background: #6c757d;
+        }
+        .btn-secondary:hover {
+            background: #5a6268;
+        }
+        pre {
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 15px;
+            border-radius: 5px;
+            overflow-x: auto;
+        }
+    </style>
+</head>
+<body>
+    <div class="result">
+        <h1>🔍 数据来源检查工具</h1>
+        <div id="result"></div>
+    </div>
+
+    <script>
+        function checkDataSource() {
+            const result = document.getElementById('result');
+            const projectDataJson = localStorage.getItem('smartcity_projectData');
+
+            if (!projectDataJson) {
+                result.innerHTML = `
+                    <div class="alert alert-error">
+                        <h3>❌ 没有项目数据</h3>
+                        <p>浏览器中没有存储任何项目数据。</p>
+                        <p><strong>解决方法：</strong></p>
+                        <ol>
+                            <li>打开主页面：<code>http://localhost:8000/index.html</code></li>
+                            <li>填写你自己的项目信息</li>
+                            <li>点击"保存"按钮</li>
+                            <li>运行"资料收集"或"需求分析"阶段</li>
+                        </ol>
+                    </div>
+                `;
+                return;
+            }
+
+            let projectData;
+            try {
+                projectData = JSON.parse(projectDataJson);
+            } catch (e) {
+                result.innerHTML = `
+                    <div class="alert alert-error">
+                        <h3>❌ 数据解析失败</h3>
+                        <p>${e.message}</p>
+                    </div>
+                `;
+                return;
+            }
+
+            // 检查是否是测试数据
+            const isTestData = (
+                projectData.name === '测试智慧园区项目' ||
+                projectData.name === '北京朝阳区高科技产业园智慧化升级项目' ||
+                (projectData.mergedAnalysisContent || '').includes('【文档分析内容】') && (projectData.mergedAnalysisContent || '').length < 500 ||
+                (projectData.requirementAnalysis || '').includes('【需求分析结果】') && (projectData.requirementAnalysis || '').length < 500
+            );
+
+            if (isTestData) {
+                result.innerHTML = `
+                    <div class="alert alert-warning">
+                        <h3>⚠️ 这是测试数据，不是你的真实项目数据</h3>
+                        <p><strong>证据：</strong></p>
+                        <ul>
+                            <li>项目名称是："${projectData.name}"</li>
+                            <li>内容非常简短（每个字段只有几百字）</li>
+                            <li>这些是系统自动生成的示例数据</li>
+                        </ul>
+                        <p><strong>如果你要使用自己的真实数据：</strong></p>
+                        <button class="btn" onclick="clearTestData()">🗑 清除测试数据</button>
+                        <button class="btn btn-secondary" onclick="window.location.href='http://localhost:8000/index.html'">🌐 去主页面填写真实信息</button>
+                    </div>
+
+                    <div class="alert alert-info" style="background: #e3f2fd; border-left-color: #2196F3; color: #0c5460;">
+                        <h4>💡 真实数据应该是什么样的？</h4>
+                        <p><strong>真实的文档分析内容：</strong></p>
+                        <ul>
+                            <li>长度：通常 3,000-10,000+ 字符</li>
+                            <li>来源：你上传的PDF/Word文档</li>
+                            <li>内容：包含具体的文档信息（公司背景、需求、规模等）</li>
+                        </ul>
+                        <p><strong>真实的需求分析结果：</strong></p>
+                        <ul>
+                            <li>长度：通常 5,000-15,000+ 字符</li>
+                            <li>来源：AI分析你的项目后生成</li>
+                            <li>内容：包含详细的功能需求、技术架构、实施计划等</li>
+                        </ul>
+                    </div>
+
+                    <div style="background: #f8f9fa; padding: 15px; border-radius: 5px; margin-top: 20px;">
+                        <h4>📊 当前数据统计：</h4>
+                        <table style="width: 100%; text-align: left;">
+                            <tr>
+                                <td style="padding: 8px;"><strong>文档分析：</strong></td>
+                                <td style="padding: 8px; color: #dc3545;">${(projectData.mergedAnalysisContent || '').length} 字符 ⚠️ 太少</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 8px;"><strong>需求分析：</strong></td>
+                                <td style="padding: 8px; color: #dc3545;">${(projectData.requirementAnalysis || '').length} 字符 ⚠️ 太少</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 8px;"><strong>网络搜索：</strong></td>
+                                <td style="padding: 8px; color: #dc3545;">${(projectData.webSearchResults || '').length} 字符 ⚠️ 太少</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 8px;"><strong>总计：</strong></td>
+                                <td style="padding: 8px; color: #dc3545;">${((projectData.mergedAnalysisContent || '').length + (projectData.requirementAnalysis || '').length + (projectData.webSearchResults || '').length).toLocaleString()} 字符 ⚠️ 数据不足</td>
+                            </tr>
+                        </table>
+                    </div>
+                `;
+            } else {
+                result.innerHTML = `
+                    <div class="alert alert-success">
+                        <h3>✅ 这是你的真实项目数据</h3>
+                        <p><strong>项目名称：</strong>${projectData.name}</p>
+                        <p><strong>场景类型：</strong>${projectData.scenarioType}</p>
+                        <p><strong>数据来源：</strong>你在主页面填写并运行的阶段</p>
+                    </div>
+
+                    <div style="background: #f8f9fa; padding: 15px; border-radius: 5px;">
+                        <h4>📊 数据统计：</h4>
+                        <table style="width: 100%; text-align: left;">
+                            <tr>
+                                <td style="padding: 8px;"><strong>文档分析：</strong></td>
+                                <td style="padding: 8px; color: #28a745;">${(projectData.mergedAnalysisContent || '').length.toLocaleString()} 字符 ✓</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 8px;"><strong>需求分析：</strong></td>
+                                <td style="padding: 8px; color: #28a745;">${(projectData.requirementAnalysis || '').length.toLocaleString()} 字符 ✓</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 8px;"><strong>网络搜索：</strong></td>
+                                <td style="padding: 8px; color: #28a745;">${(projectData.webSearchResults || '').length.toLocaleString()} 字符 ✓</td>
+                            </tr>
+                        </table>
+                    </div>
+                `;
+            }
+        }
+
+        function clearTestData() {
+            if (confirm('确定要清除测试数据吗？')) {
+                localStorage.removeItem('smartcity_projectData');
+                alert('✅ 测试数据已清除！\n\n现在去主页面填写你的真实项目信息吧。');
+                window.location.href = 'http://localhost:8000/index.html';
+            }
+        }
+
+        // 页面加载时自动检查
+        window.onload = function() {
+            checkDataSource();
+        };
+    </script>
+</body>
+</html>

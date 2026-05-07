@@ -1,0 +1,16 @@
+{
+  "name": "图片测试",
+  "scenarioType": "测试",
+  "pptContent": "# 智慧城市解决方案\n\n## 项目背景\n\n- 城市化进程加速发展\n- 信息化需求日益增长\n- 智慧城市建设成为国家战略",
+  "template_id": "business",
+  "slideLayouts": {
+    "1": "image"
+  },
+  "slideImages": {
+    "1": {
+      "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==",
+      "name": "测试图片.png",
+      "isUploaded": true
+    }
+  }
+}

@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GLM Anthropic 接口测试</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+        .header h1 {
+            font-size: 28px;
+            margin-bottom: 10px;
+        }
+        .header p {
+            opacity: 0.9;
+        }
+        .content {
+            padding: 30px;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #333;
+        }
+        .form-group input,
+        .form-group select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 6px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+        .form-group input:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        .button-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        button {
+            flex: 1;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        .btn-primary:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .btn-secondary {
+            background: #f0f0f0;
+            color: #333;
+        }
+        .btn-secondary:hover {
+            background: #e0e0e0;
+        }
+        .result {
+            margin-top: 30px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 6px;
+            border-left: 4px solid #667eea;
+        }
+        .result.success {
+            border-left-color: #10b981;
+            background: #f0fdf4;
+        }
+        .result.error {
+            border-left-color: #ef4444;
+            background: #fef2f2;
+        }
+        .result h3 {
+            margin-bottom: 10px;
+            font-size: 18px;
+        }
+        .result pre {
+            background: white;
+            padding: 15px;
+            border-radius: 4px;
+            overflow-x: auto;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+            margin-left: 10px;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .status-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 600;
+            margin-left: 10px;
+        }
+        .status-badge.testing {
+            background: #fef3c7;
+            color: #92400e;
+        }
+        .status-badge.success {
+            background: #d1fae5;
+            color: #065f46;
+        }
+        .status-badge.error {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🧪 GLM-4.7 Anthropic 接口测试工具</h1>
+            <p>测试 GLM-4.7 专用接口（Anthropic 兼容格式）</p>
+            <p style="font-size: 14px; margin-top: 10px; opacity: 0.9;">
+                API URL: https://open.bigmodel.cn/api/anthropic<br>
+                仅支持 GLM-4.7 模型
+            </p>
+        </div>
+
+        <div class="content">
+            <form id="testForm">
+                <div class="form-group">
+                    <label for="apiKey">API Key</label>
+                    <input type="password" id="apiKey" placeholder="请输入您的 GLM API Key">
+                    <small style="color: #666; display: block; margin-top: 5px;">
+                        💡 提示：点击下方"从 localStorage 加载"按钮可自动填入已保存的 Key
+                    </small>
+                </div>
+
+                <div class="form-group">
+                    <label for="model">模型</label>
+                    <select id="model">
+                        <option value="glm-4.7" selected>GLM-4.7 (Anthropic兼容接口专用)</option>
+                    </select>
+                    <small style="color: #666; display: block; margin-top: 5px;">
+                        💡 注意：此接口仅支持 GLM-4.7 模型
+                    </small>
+                </div>
+
+                <div class="form-group">
+                    <label for="maxTokens">最大 Token 数</label>
+                    <input type="number" id="maxTokens" value="100" min="10" max="4096">
+                </div>
+
+                <div class="form-group">
+                    <label for="testMessage">测试消息</label>
+                    <input type="text" id="testMessage" value="你好，请简单回复'测试成功'" placeholder="输入测试消息">
+                </div>
+
+                <div class="button-group">
+                    <button type="button" class="btn-secondary" id="loadBtn">📥 从 localStorage 加载</button>
+                    <button type="submit" class="btn-primary" id="testBtn">🚀 开始测试</button>
+                </div>
+            </form>
+
+            <div id="result" style="display: none;"></div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'https://open.bigmodel.cn/api/anthropic/v1/messages';
+
+        // 从 localStorage 加载 API Key
+        document.getElementById('loadBtn').addEventListener('click', () => {
+            const apiKey = localStorage.getItem('api_key');
+            const model = localStorage.getItem('api_model');
+
+            if (apiKey) {
+                document.getElementById('apiKey').value = apiKey;
+                console.log('✅ 已加载 API Key');
+            } else {
+                alert('未找到已保存的 API Key');
+            }
+
+            if (model) {
+                document.getElementById('model').value = model;
+                console.log('✅ 已加载模型配置');
+            }
+        });
+
+        // 测试表单提交
+        document.getElementById('testForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const apiKey = document.getElementById('apiKey').value.trim();
+            const model = document.getElementById('model').value;
+            const maxTokens = parseInt(document.getElementById('maxTokens').value);
+            const testMessage = document.getElementById('testMessage').value;
+
+            if (!apiKey) {
+                alert('请输入 API Key');
+                return;
+            }
+
+            const testBtn = document.getElementById('testBtn');
+            const resultDiv = document.getElementById('result');
+
+            // 显示加载状态
+            testBtn.disabled = true;
+            testBtn.innerHTML = '测试中... <span class="loading"></span>';
+            resultDiv.style.display = 'block';
+            resultDiv.className = 'result';
+            resultDiv.innerHTML = `
+                <h3>🔄 测试中 <span class="status-badge testing">Testing</span></h3>
+                <p>正在调用 GLM Anthropic 兼容接口...</p>
+            `;
+
+            try {
+                console.log('📡 发送测试请求到 GLM Anthropic API');
+                console.log('  URL:', API_URL);
+                console.log('  Model:', model);
+                console.log('  API Key:', apiKey.substring(0, 10) + '...');
+
+                const startTime = Date.now();
+
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'x-api-key': apiKey,
+                        'anthropic-version': '2023-06-01'
+                    },
+                    body: JSON.stringify({
+                        model: model,
+                        max_tokens: maxTokens,
+                        messages: [
+                            {
+                                role: 'user',
+                                content: testMessage
+                            }
+                        ]
+                    })
+                });
+
+                const endTime = Date.now();
+                const responseTime = ((endTime - startTime) / 1000).toFixed(2);
+
+                console.log('✅ 收到响应');
+                console.log('  Status:', response.status);
+                console.log('  Response Time:', responseTime + 's');
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    // 测试成功
+                    resultDiv.className = 'result success';
+
+                    let output = `
+                        <h3>✅ 测试成功 <span class="status-badge success">Success</span></h3>
+                        <p><strong>响应时间：</strong>${responseTime} 秒</p>
+                        <p><strong>状态码：</strong>${response.status} ${response.statusText}</p>
+                    `;
+
+                    if (data.content && data.content.length > 0) {
+                        const aiResponse = data.content[0].text;
+                        output += `<p><strong>AI 回复：</strong></p><p style="font-size: 18px; color: #059669; padding: 15px; background: white; border-radius: 6px; margin-top: 10px;">${aiResponse}</p>`;
+                    }
+
+                    output += `<p style="margin-top: 15px;"><strong>完整响应：</strong></p><pre>${JSON.stringify(data, null, 2)}</pre>`;
+                    output += `<p style="margin-top: 15px; color: #059469;">🎉 GLM Anthropic 兼容接口工作正常！您可以在主应用中使用此接口。</p>`;
+
+                    resultDiv.innerHTML = output;
+                    console.log('✅ 测试成功');
+                    console.log('AI Response:', data.content[0].text);
+
+                } else {
+                    // 测试失败
+                    resultDiv.className = 'result error';
+
+                    let output = `
+                        <h3>❌ 测试失败 <span class="status-badge error">Failed</span></h3>
+                        <p><strong>状态码：</strong>${response.status} ${response.statusText}</p>
+                    `;
+
+                    if (data.error) {
+                        output += `<p><strong>错误类型：</strong>${data.error.type || 'N/A'}</p>`;
+                        output += `<p><strong>错误消息：</strong>${data.error.message}</p>`;
+                    }
+
+                    output += `<p style="margin-top: 15px;"><strong>完整响应：</strong></p><pre>${JSON.stringify(data, null, 2)}</pre>`;
+
+                    // 给出建议
+                    if (response.status === 401) {
+                        output += `<p style="margin-top: 15px; color: #dc2626;">💡 建议：API Key 可能错误，请检查您的 Key 是否正确。</p>`;
+                    } else if (response.status === 429) {
+                        output += `<p style="margin-top: 15px; color: #dc2626;">💡 建议：API 请求过于频繁，请稍后重试。这个接口可能有独立的 QPS 限制。</p>`;
+                    } else if (response.status === 404) {
+                        output += `<p style="margin-top: 15px; color: #dc2626;">💡 建议：接口地址不正确，或者模型名称不支持。</p>`;
+                    }
+
+                    resultDiv.innerHTML = output;
+                    console.error('❌ 测试失败');
+                    console.error('Error:', data);
+                }
+
+            } catch (error) {
+                // 网络错误或其他异常
+                resultDiv.className = 'result error';
+                resultDiv.innerHTML = `
+                    <h3>❌ 请求失败 <span class="status-badge error">Error</span></h3>
+                    <p><strong>错误消息：</strong>${error.message}</p>
+                    <p style="margin-top: 15px;">💡 可能的原因：</p>
+                    <ul style="margin-left: 20px; margin-top: 10px;">
+                        <li>网络连接问题</li>
+                        <li>CORS 跨域限制（浏览器可能阻止了请求）</li>
+                        <li>接口地址不正确</li>
+                    </ul>
+                    <p style="margin-top: 15px; color: #dc2626;">📌 注意：由于 CORS 限制，浏览器可能无法直接调用此接口。如果在主应用中使用，请确保通过后端代理调用。</p>
+                    <pre style="margin-top: 15px;">${error.stack}</pre>
+                `;
+                console.error('❌ 请求失败:', error);
+            }
+
+            // 恢复按钮状态
+            testBtn.disabled = false;
+            testBtn.innerHTML = '🚀 开始测试';
+        });
+
+        // 页面加载时尝试自动填充
+        window.addEventListener('load', () => {
+            const apiKey = localStorage.getItem('api_key');
+            const model = localStorage.getItem('api_model');
+            if (apiKey) {
+                document.getElementById('apiKey').value = apiKey;
+            }
+            if (model) {
+                document.getElementById('model').value = model;
+            }
+        });
+    </script>
+</body>
+</html>

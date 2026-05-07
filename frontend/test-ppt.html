@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PPT生成功能测试</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- PptxGenJS - 多个CDN源 -->
+    <script src="https://unpkg.com/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
+    <script>
+        // 备用CDN
+        if (typeof PptxGenJS === 'undefined') {
+            document.write('<script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"><\/script>');
+        }
+    </script>
+
+    <!-- FileSaver.js -->
+    <script src="https://unpkg.com/file-saver@2.0.5/dist/FileSaver.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .status {
+            padding: 10px;
+            border-radius: 4px;
+            margin: 10px 0;
+        }
+        .status.success {
+            background: #d4edda;
+            color: #155724;
+        }
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        .status.info {
+            background: #d1ecf1;
+            color: #0c5460;
+        }
+        .btn {
+            padding: 10px 20px;
+            margin: 5px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        .btn-primary {
+            background: #0070C0;
+            color: white;
+        }
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+        .btn:disabled {
+            background: #cccccc;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>PPT生成功能测试</h1>
+
+        <div id="status" class="status info">
+            正在初始化...
+        </div>
+
+        <div class="test-section">
+            <h2>测试1：环境检查</h2>
+            <button class="btn btn-primary" onclick="checkEnvironment()">检查环境</button>
+            <div id="env-result"></div>
+        </div>
+
+        <div class="test-section">
+            <h2>测试2：生成简单PPT</h2>
+            <button class="btn btn-success" onclick="generateSimplePPT()">生成PPT</button>
+            <p>这将生成一个包含标题页和内容页的简单PPT</p>
+        </div>
+
+        <div class="test-section">
+            <h2>测试3：后端Python引擎</h2>
+            <button class="btn btn-primary" onclick="generateBackendPPT()">使用Python引擎生成</button>
+            <p>这将使用python-pptx生成高质量的PPT</p>
+        </div>
+
+        <div class="test-section">
+            <h2>日志输出</h2>
+            <div id="log" style="background: #f5f5f5; padding: 10px; border-radius: 4px; height: 300px; overflow-y: auto; font-family: monospace; font-size: 12px;">
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 日志函数
+        function log(message) {
+            const logDiv = document.getElementById('log');
+            const timestamp = new Date().toLocaleTimeString();
+            logDiv.innerHTML += `[${timestamp}] ${message}\n`;
+            logDiv.scrollTop = logDiv.scrollHeight;
+            console.log(message);
+        }
+
+        // 更新状态
+        function updateStatus(message, type = 'info') {
+            const statusDiv = document.getElementById('status');
+            statusDiv.className = `status ${type}`;
+            statusDiv.textContent = message;
+        }
+
+        // 检查环境
+        async function checkEnvironment() {
+            log('开始检查环境...');
+
+            try {
+                // 检查后端API
+                const response = await fetch('http://localhost:4000/api/ppt-generation/check-env');
+                const data = await response.json();
+
+                if (data.success && data.environment.ready) {
+                    log('✅ Python环境: OK');
+                    log('✅ python-pptx: OK');
+                    log('✅ 所有依赖已就绪');
+                    updateStatus('环境检查完成 - 所有依赖已安装', 'success');
+                } else {
+                    log('❌ 环境未就绪');
+                    updateStatus('环境检查失败 - 请安装python-pptx', 'error');
+                }
+            } catch (error) {
+                log(`❌ 错误: ${error.message}`);
+                updateStatus('环境检查失败', 'error');
+            }
+        }
+
+        // 生成简单PPT（前端引擎）
+        async function generateSimplePPT() {
+            log('开始生成PPT...');
+            updateStatus('正在生成PPT...', 'info');
+
+            try {
+                // 检查PptxGenJS是否加载
+                if (typeof PptxGenJS === 'undefined') {
+                    throw new Error('PptxGenJS未加载');
+                }
+
+                log('✅ PptxGenJS已加载');
+
+                // 创建PPT对象
+                const pptx = new PptxGenJS();
+
+                log('创建PPT对象...');
+
+                // 设置元数据
+                pptx.author = 'SmartCity System';
+                pptx.company = '智慧城市系统';
+                pptx.subject = '测试PPT';
+
+                // 添加标题页
+                log('添加标题页...');
+                const slide1 = pptx.addSlide();
+
+                // 背景色
+                slide1.background = { color: '0070C0' };
+
+                // 标题
+                slide1.addText('智慧城市解决方案', {
+                    x: 0.5, y: 2.5, w: 9, h: 1.5,
+                    fontSize: 32,
+                    bold: true,
+                    color: 'FFFFFF',
+                    align: 'center'
+                });
+
+                // 副标题
+                slide1.addText('构建智慧城市新生态', {
+                    x: 0.5, y: 4.2, w: 9, h: 0.8,
+                    fontSize: 24,
+                    color: '00B0F0',
+                    align: 'center'
+                });
+
+                // 添加内容页
+                log('添加内容页...');
+                const slide2 = pptx.addSlide();
+
+                // 标题栏
+                slide2.addShape('rect', {
+                    x: 0, y: 0, w: 10, h: 1.2,
+                    fill: { color: '0070C0' }
+                });
+
+                slide2.addText('核心功能', {
+                    x: 0.5, y: 0.3, w: 9, h: 0.7,
+                    fontSize: 28,
+                    bold: true,
+                    color: 'FFFFFF'
+                });
+
+                // 内容
+                slide2.addText([
+                    { text: '智能化数据分析', options: { bullet: true } },
+                    { text: '可视化展示', options: { bullet: true } },
+                    { text: '自动化报告生成', options: { bullet: true } },
+                    { text: '实时监控预警', options: { bullet: true } }
+                ], {
+                    x: 0.5, y: 1.5, w: 9, h: 5.5,
+                    fontSize: 18,
+                    color: '363636'
+                });
+
+                // 生成文件
+                log('正在生成PPT文件...');
+                const blob = await pptx.write({ outputType: 'blob' });
+
+                log('✅ PPT生成成功！');
+
+                // 下载文件
+                const filename = 'test-ppt-' + new Date().getTime() + '.pptx';
+                saveAs(blob, filename);
+
+                log(`✅ 文件已下载: ${filename}`);
+                updateStatus(`PPT生成成功！已下载: ${filename}`, 'success');
+
+            } catch (error) {
+                log(`❌ 错误: ${error.message}`);
+                log(error.stack);
+                updateStatus('PPT生成失败', 'error');
+            }
+        }
+
+        // 生成PPT（后端Python引擎）
+        async function generateBackendPPT() {
+            log('使用Python引擎生成PPT...');
+            updateStatus('正在调用Python引擎...', 'info');
+
+            try {
+                const content = {
+                    title: 'Python引擎测试',
+                    slides: [
+                        {
+                            type: 'title',
+                            title: '智慧城市解决方案',
+                            subtitle: 'Python引擎生成',
+                            footer: 'SmartCity System'
+                        },
+                        {
+                            type: 'content',
+                            title: '核心功能',
+                            content: [
+                                {
+                                    type: 'bullet',
+                                    points: ['智能化数据分析', '可视化展示', '自动化报告生成']
+                                }
+                            ]
+                        }
+                    ]
+                };
+
+                const styleConfig = {
+                    colors: {
+                        primary: '#0070C0',
+                        secondary: '#00B0F0'
+                    },
+                    fonts: {
+                        title: {
+                            name: 'Microsoft YaHei',
+                            size: 32,
+                            bold: true
+                        }
+                    }
+                };
+
+                log('发送请求到后端...');
+
+                const response = await fetch('http://localhost:4000/api/ppt-generation/generate-final', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        content: content,
+                        styleConfig: styleConfig
+                    })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    log('✅ 后端生成成功');
+                    log(`文件路径: ${data.result.filePath}`);
+                    log(`文件大小: ${data.result.fileSize} bytes`);
+
+                    updateStatus('Python引擎生成成功！', 'success');
+                } else {
+                    throw new Error(data.error || '生成失败');
+                }
+
+            } catch (error) {
+                log(`❌ 错误: ${error.message}`);
+                updateStatus('Python引擎生成失败', 'error');
+            }
+        }
+
+        // 页面加载完成
+        window.addEventListener('DOMContentLoaded', () => {
+            log('页面加载完成');
+            log('✅ PptxGenJS: ' + (typeof PptxGenJS !== 'undefined' ? '已加载' : '未加载'));
+            log('✅ FileSaver: ' + (typeof saveAs !== 'undefined' ? '已加载' : '未加载'));
+            updateStatus('准备就绪', 'success');
+        });
+    </script>
+</body>
+</html>

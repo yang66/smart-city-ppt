@@ -1,0 +1,32 @@
+{
+  "name": "baidu-search-proxy-server",
+  "version": "1.0.0",
+  "description": "百度搜索API代理服务器 - 解决CORS跨域问题",
+  "main": "baidu-proxy-server.js",
+  "scripts": {
+    "start": "node baidu-proxy-server.js",
+    "dev": "nodemon baidu-proxy-server.js",
+    "test": "node test.js"
+  },
+  "keywords": [
+    "baidu",
+    "search",
+    "api",
+    "proxy",
+    "cors"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.6.1",
+    "express": "^4.18.2",
+    "node-fetch": "^2.7.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.1"
+  },
+  "engines": {
+    "node": ">=14.0.0"
+  }
+}

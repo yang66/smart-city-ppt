@@ -1,0 +1,16 @@
+{
+  "name": "图片测试",
+  "scenarioType": "测试",
+  "pptContent": "### 第1页：标题页\n\n### 第2页：图片测试\n- 第一点\n- 第二点\n- 第三点\n\n### 第3页：结束页",
+  "template_id": "business",
+  "slideLayouts": {
+    "2": "image"
+  },
+  "slideImages": {
+    "2": {
+      "url": "https://images.unsplash.com/photo-1480714378408-67cf0d13bc1b?w=400",
+      "name": "城市天际线",
+      "isUploaded": false
+    }
+  }
+}
